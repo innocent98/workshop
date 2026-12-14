@@ -124,6 +124,30 @@ void main() {
     expect(find.text('Comment number 1'), findsOneWidget);
   });
 
+  testWidgets('no further page is asked for while refreshing', (tester) async {
+    final refresh = Completer<ReviewsData>();
+    final repository = _Reviews([
+      _data([_review(1)], total: 2),
+      refresh,
+    ]);
+    await _pump(tester, repository);
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(MyReviewsPage)),
+    );
+    container.invalidate(myReviewsProvider);
+    await tester.pump();
+    await tester.ensureVisible(find.text('Load more'));
+    await tester.tap(find.text('Load more'));
+    await tester.pump();
+
+    expect(repository.calls, hasLength(2));
+
+    refresh.complete(_data([_review(3)], total: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('Comment number 3'), findsOneWidget);
+  });
+
   testWidgets('a late page does not overwrite a refreshed list', (
     tester,
   ) async {

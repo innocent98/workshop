@@ -43,7 +43,11 @@ class MyReviewsNotifier extends AsyncNotifier<ReviewsData> {
   Future<bool> loadMore() async {
     final current = state.value;
     final userId = ref.read(currentUserIdProvider);
-    if (current == null || userId == null || _loadingMore) return true;
+    // While a refresh runs the old list is still on screen; its next page
+    // would not belong to the new one.
+    if (current == null || userId == null || _loadingMore || state.isLoading) {
+      return true;
+    }
     _loadingMore = true;
     final generation = _generation;
     try {

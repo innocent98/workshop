@@ -214,6 +214,26 @@ void main() {
       expect(find.byType(ReviewDialog), findsOneWidget);
     });
 
+    testWidgets('a push while the form is open replaces the form', (
+      tester,
+    ) async {
+      final sent = <RequestOptions>[];
+      final router = GoRouter(
+        initialLocation: '${AppRoutes.rateBooking}?booking_id=42',
+        routes: [rateBookingRoute],
+      );
+      await _pump(tester, const SizedBox.shrink(), (o) async {
+        sent.add(o);
+        return jsonResponse(_job());
+      }, router: router);
+
+      router.go('${AppRoutes.rateBooking}?booking_id=43');
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ReviewDialog), findsOneWidget);
+      expect(sent.where((o) => o.method == 'POST'), isEmpty);
+    });
+
     testWidgets('can be dismissed and does not reopen by itself', (
       tester,
     ) async {

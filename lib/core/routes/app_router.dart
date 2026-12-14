@@ -86,11 +86,14 @@ final rateBookingRoute = GoRoute(
       int.tryParse(state.uri.queryParameters['booking_id'] ?? '') == null
       ? AppRoutes.clientHome
       : null,
-  builder: (context, state) {
+  pageBuilder: (context, state) {
     final bookingId = int.parse(state.uri.queryParameters['booking_id']!);
-    // The query is not part of the page key: without this, a push for another
-    // job would inherit the first job's prompt state.
-    return RateBookingPage(key: ValueKey(bookingId), bookingId: bookingId);
+    // The default page key ignores the query. Keying the page by booking makes
+    // a push for another job replace this one, open rating form included.
+    return MaterialPage(
+      key: ValueKey(bookingId),
+      child: RateBookingPage(bookingId: bookingId),
+    );
   },
 );
 
