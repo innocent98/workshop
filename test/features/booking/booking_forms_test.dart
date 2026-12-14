@@ -16,6 +16,13 @@ import 'package:workchop/features/bookings/presentation/providers/artisan_bookin
 import 'package:workchop/features/client_home/domain/models/artisan.dart';
 import 'package:workchop/features/client_profile/domain/models/client_profile.dart';
 import 'package:workchop/features/client_profile/presentation/providers/client_profile_provider.dart';
+import 'package:workchop/features/search/data/models/search_request.dart';
+import 'package:workchop/features/search/domain/models/artisan_filters.dart';
+import 'package:workchop/features/search/domain/repositories/search_repository.dart';
+import 'package:workchop/features/search/presentation/providers/all_artisans_provider.dart';
+import 'package:workchop/features/search/presentation/providers/nearby_artisans_provider.dart';
+import 'package:workchop/features/search/presentation/providers/search_artisans_by_query_provider.dart';
+import 'package:workchop/features/services/presentation/providers/services_provider.dart';
 
 import '../../helpers/fake_http_adapter.dart';
 
@@ -66,7 +73,16 @@ ClientProfile _profile({String? address, double? lat, double? lng}) =>
       createdAt: DateTime(2030),
     );
 
+class _Searches implements SearchRepository {
+  @override
+  Future<List<Artisan>> searchArtisans(SearchArtisansRequest request) async {
+    _searches.add(request);
+    return const [];
+  }
+}
+
 late List<RequestOptions> _sent;
+late List<SearchArtisansRequest> _searches;
 
 Future<void> _pump(
   WidgetTester tester, {
@@ -82,6 +98,7 @@ Future<void> _pump(
   addTearDown(tester.view.reset);
 
   _sent = [];
+  _searches = [];
   final dio = fakeDio((options) async {
     _sent.add(options);
     return reply?.call() ?? jsonResponse({'id': 1}, status: 201);
@@ -107,6 +124,8 @@ Future<void> _pump(
         clientProfileProvider.overrideWith((ref) async => profile),
         locationProvider.overrideWith(() => _Location(device)),
         artisanBookingsProvider.overrideWith(_Bookings.new),
+        searchRepositoryProvider.overrideWithValue(_Searches()),
+        servicesProvider.overrideWith((ref) async => const []),
         artisanPublicProfileProvider.overrideWith(
           (ref, id) async => ArtisanPublicProfile(
             id: id,
@@ -192,6 +211,30 @@ void main() {
     expect(body['job_longitude'], 4.2);
   });
 
+  for (final (label, typed, latitude) in [
+    ('the saved address', '1 Saved Road, Ikeja', 6.6),
+    ('another address', '22 Typed Close, Yaba', 7.1),
+  ]) {
+    testWidgets('pins $label correctly when GPS is on', (tester) async {
+      await _pump(
+        tester,
+        profile: _profile(address: '1 Saved Road, Ikeja', lat: 6.6, lng: 3.35),
+        device: const LocationData(
+          latitude: 7.1,
+          longitude: 4.2,
+          permissionGranted: true,
+        ),
+      );
+      await tester.enterText(find.byKey(const Key('job_address_field')), typed);
+
+      await tester.tap(find.text('Book Artisan'));
+      await tester.pumpAndSettle();
+
+      final body = _sent.single.data as Map<String, dynamic>;
+      expect(body['job_latitude'], latitude);
+    });
+  }
+
   testWidgets('with no coordinates at all, says so and sends nothing', (
     tester,
   ) async {
@@ -216,9 +259,24 @@ void main() {
       }, status: 409),
     );
 
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(InstantServicePage)),
+    );
+    const filters = ArtisanFilters();
+    container.listen(nearbyArtisansProvider, (_, _) {});
+    container.listen(allArtisansProvider(filters), (_, _) {});
+    container.listen(
+      searchArtisansByQueryProvider((query: '', filters: filters)),
+      (_, _) {},
+    );
+    await tester.pumpAndSettle();
+    final before = _searches.length;
+    expect(before, 3);
+
     await tester.tap(find.text('Book Artisan'));
     await tester.pumpAndSettle();
 
+    expect(_searches.length, before * 2);
     expect(
       find.descendant(of: find.byType(SnackBar), matching: find.text(refusal)),
       findsOneWidget,

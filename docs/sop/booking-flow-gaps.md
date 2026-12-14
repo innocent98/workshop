@@ -20,7 +20,9 @@ same name (workshop-backend PR #22).
 | Area | Decision |
 |---|---|
 | Job address | Required, 5 to 500 characters, prefilled from the chosen or saved address. A bare coordinate pair is never prefilled. |
-| Job coordinates | Chosen location, then saved profile, then real device GPS. With none, nothing is sent and the customer is told. |
+| Job coordinates | Chosen location; else the saved profile point while the address is still the saved one; else real device GPS; else the saved point. With none, nothing is sent and the customer is told. |
+| Directions | The artisan's "Get Direction" uses the typed job address; coordinates only when it is empty (owner decision 2026-12-14). |
+| Coverage radius | Clearing the field on the profile edit page removes the limit. The radius is sent only when edited, flagged `service_radius_edited`. |
 | List origin | Chosen location, then real device GPS, then saved profile, then the default area (lists only, and the header says so). |
 | Unavailable artisans | Lists already exclude them (API). The profile shows a notice and disables both buttons; the forms show the same notice and the API's refusal message. |
 | Filters | Verified only, hourly rate range, minimum rating; sort by distance, rating, price, reply time. No "available only": the API always excludes unavailable artisans. |
@@ -29,6 +31,9 @@ same name (workshop-backend PR #22).
 
 The artisan profile edit page no longer pre-fills a radius of 10 when none is
 set, so saving does not add a limit the artisan did not choose.
+
+When the API refuses an unavailable artisan, the profile and every artisan list
+are refreshed (`refresh_unavailable_artisan.dart`).
 
 ## What's involved
 
@@ -39,13 +44,17 @@ set, so saving does not add a limit the artisan did not choose.
 | `lib/features/search_result/` | Results page, `pick_service_location.dart` |
 | `lib/features/client_home/` | Home button, location line, All artisans filters, schedule mode |
 | `lib/features/artisan_profile/` | Availability on the public profile |
+| `lib/features/bookings/`, `artisan_home/` | `job_directions.dart`, used by both "Get Direction" buttons |
+| `lib/features/profile/` | Radius clearing, hint, validation |
 | `lib/core/` | `address_text.dart`, routes (`?mode=schedule`), session reset |
 
 ## Verification
 
 - `flutter analyze` clean; format check on changed files.
 - New tests: `test/features/booking/`, `test/features/search/`,
-  `test/features/artisan_profile/artisan_availability_test.dart`, run with the
+  `test/features/artisan_profile/artisan_availability_test.dart`,
+  `test/features/profile/artisan_radius_edit_test.dart`,
+  `test/features/bookings/job_directions_test.dart`, run with the
   existing booking, search, artisan profile and session tests.
 - Not run on a simulator or device.
 
@@ -57,8 +66,9 @@ still be booked. Roll back by reverting the merge; there is no local data change
 
 ## Follow-ups
 
-- "Get Direction" uses the job coordinates first. A typed address for another
-  place will not move the pin until the app has a map or address picker.
+- The small map on the artisan's job screen is still drawn from the job
+  coordinates, so it can differ from a typed address until there is a map or
+  address picker.
 - The API returns at most 100 artisans per list; there is no paging in the app.
 - Editing a pending request for an artisan who has since become unavailable is
   refused; the original request is kept.

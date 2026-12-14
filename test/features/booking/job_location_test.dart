@@ -5,17 +5,19 @@ import 'package:workchop/features/booking/domain/job_location.dart';
 import 'package:workchop/features/client_profile/domain/models/client_profile.dart';
 import 'package:workchop/features/search/domain/models/service_location.dart';
 
-ClientProfile _profile({double? lat, double? lng}) => ClientProfile(
-  id: '1',
-  fullName: 'Test Client',
-  email: 'client@example.test',
-  phoneNumber: '+2348000000000',
-  locationLatitude: lat,
-  locationLongitude: lng,
-  isEmailVerified: true,
-  isActive: true,
-  createdAt: DateTime(2030),
-);
+ClientProfile _profile({String? address, double? lat, double? lng}) =>
+    ClientProfile(
+      id: '1',
+      fullName: 'Test Client',
+      email: 'client@example.test',
+      phoneNumber: '+2348000000000',
+      locationAddress: address,
+      locationLatitude: lat,
+      locationLongitude: lng,
+      isEmailVerified: true,
+      isActive: true,
+      createdAt: DateTime(2030),
+    );
 
 const _realDevice = LocationData(
   latitude: 7,
@@ -31,38 +33,58 @@ const _defaultArea = LocationData(
 
 void main() {
   group('resolveJobCoordinates', () {
-    test('prefers the chosen location, then the profile, then the device', () {
-      const chosen = ServiceLocationSelection(
-        latitude: 9,
-        longitude: 8,
-        address: 'Chosen',
-      );
-      final profile = _profile(lat: 6, lng: 3);
+    const saved = '1 Saved Road, Ikeja';
+    const typed = '22 Typed Close, Yaba';
+    const chosen = ServiceLocationSelection(
+      latitude: 9,
+      longitude: 8,
+      address: 'Chosen',
+    );
+    final profile = _profile(address: saved, lat: 6, lng: 3);
 
+    JobCoordinates? resolve(
+      String address, {
+      ServiceLocationSelection? chosen,
+      ClientProfile? profile,
+      LocationData? device,
+    }) => resolveJobCoordinates(
+      address: address,
+      chosen: chosen,
+      profile: profile,
+      device: device,
+    );
+
+    test('a chosen location wins', () {
       expect(
-        resolveJobCoordinates(
-          chosen: chosen,
-          profile: profile,
-          device: _realDevice,
-        ),
+        resolve(saved, chosen: chosen, profile: profile, device: _realDevice),
         (latitude: 9.0, longitude: 8.0),
       );
-      expect(resolveJobCoordinates(profile: profile, device: _realDevice), (
+    });
+
+    test('the saved point goes with the saved address', () {
+      expect(resolve('  $saved ', profile: profile, device: _realDevice), (
         latitude: 6.0,
         longitude: 3.0,
       ));
-      expect(resolveJobCoordinates(profile: _profile(), device: _realDevice), (
+    });
+
+    test('a different address is pinned from the device', () {
+      expect(resolve(typed, profile: profile, device: _realDevice), (
         latitude: 7.0,
         longitude: 4.0,
       ));
     });
 
+    test('without a device position the saved point is used', () {
+      expect(resolve(typed, profile: profile, device: _defaultArea), (
+        latitude: 6.0,
+        longitude: 3.0,
+      ));
+    });
+
     test('never invents coordinates from the default area', () {
-      expect(
-        resolveJobCoordinates(profile: _profile(), device: _defaultArea),
-        isNull,
-      );
-      expect(resolveJobCoordinates(), isNull);
+      expect(resolve(typed, profile: _profile(), device: _defaultArea), isNull);
+      expect(resolve(typed), isNull);
     });
   });
 

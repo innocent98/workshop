@@ -20,7 +20,7 @@ import '../../../client_profile/presentation/providers/client_profile_provider.d
 import '../../../services/presentation/providers/services_provider.dart';
 import '../../data/booking_remote_datasource.dart';
 import '../../domain/job_location.dart';
-import '../../../search/presentation/providers/nearby_artisans_provider.dart';
+import '../refresh_unavailable_artisan.dart';
 import '../../../search/presentation/providers/service_location_provider.dart';
 import '../../../../core/network/dio_error_mapper.dart';
 
@@ -77,6 +77,7 @@ class _InstantServicePageState extends ConsumerState<InstantServicePage> {
     }
 
     final coordinates = resolveJobCoordinates(
+      address: address,
       chosen: ref.read(serviceLocationOverrideProvider),
       profile: ref.read(clientProfileProvider).asData?.value,
       device: ref.read(locationProvider).asData?.value,
@@ -203,9 +204,8 @@ class _InstantServicePageState extends ConsumerState<InstantServicePage> {
     } catch (e) {
       if (!mounted) return;
       if (e is ApiException && e.code == 'artisan_unavailable') {
-        // Shows the notice on this form and drops them from the home list.
-        ref.invalidate(artisanPublicProfileProvider(widget.artisan.id));
-        ref.invalidate(nearbyArtisansProvider);
+        // Shows the notice here and takes them off the lists behind this form.
+        refreshUnavailableArtisan(ref, widget.artisan.id);
       }
       ScaffoldMessenger.of(
         context,
