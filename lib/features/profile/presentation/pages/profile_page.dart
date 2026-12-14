@@ -859,18 +859,19 @@ class _ChangePasswordDialogState extends ConsumerState<_ChangePasswordDialog> {
     }
 
     setState(() => _isSubmitting = true);
+    // Read before the request: closing the dialog must not lose the new token.
+    final source = ref.read(profileRemoteDataSourceProvider);
+    final auth = ref.read(authProvider.notifier);
+    final user = ref.read(authProvider).value;
     try {
       await AuthSessionService.instance.replacingToken(() async {
-        final token = await ref
-            .read(profileRemoteDataSourceProvider)
-            .changePassword(
-              currentPassword: current,
-              newPassword: next,
-              confirmPassword: confirm,
-            );
-        final user = ref.read(authProvider).value;
+        final token = await source.changePassword(
+          currentPassword: current,
+          newPassword: next,
+          confirmPassword: confirm,
+        );
         if (token != null && user != null) {
-          await ref.read(authProvider.notifier).updateUser(user, token: token);
+          await auth.updateUser(user, token: token);
         }
       });
       if (mounted) {
@@ -893,104 +894,110 @@ class _ChangePasswordDialogState extends ConsumerState<_ChangePasswordDialog> {
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
 
-    return Dialog(
-      insetPadding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 24.h),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.r)),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          minWidth: 320.w,
-          maxWidth: width > 600 ? 520 : width * 0.94,
+    return PopScope(
+      canPop: !_isSubmitting,
+      child: Dialog(
+        insetPadding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 24.h),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16.r),
         ),
-        child: Padding(
-          padding: EdgeInsets.all(20.r),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              BodyText(
-                'Change Password',
-                size: BodySize.large,
-                fontWeight: FontWeight.w600,
-              ),
-              SizedBox(height: 16.h),
-              TextField(
-                controller: _currentController,
-                obscureText: _obscureCurrent,
-                decoration: InputDecoration(
-                  labelText: 'Current password',
-                  suffixIcon: IconButton(
-                    onPressed: () =>
-                        setState(() => _obscureCurrent = !_obscureCurrent),
-                    icon: Icon(
-                      _obscureCurrent
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minWidth: 320.w,
+            maxWidth: width > 600 ? 520 : width * 0.94,
+          ),
+          child: Padding(
+            padding: EdgeInsets.all(20.r),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                BodyText(
+                  'Change Password',
+                  size: BodySize.large,
+                  fontWeight: FontWeight.w600,
+                ),
+                SizedBox(height: 16.h),
+                TextField(
+                  controller: _currentController,
+                  obscureText: _obscureCurrent,
+                  decoration: InputDecoration(
+                    labelText: 'Current password',
+                    suffixIcon: IconButton(
+                      onPressed: () =>
+                          setState(() => _obscureCurrent = !_obscureCurrent),
+                      icon: Icon(
+                        _obscureCurrent
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              SizedBox(height: 12.h),
-              TextField(
-                controller: _newController,
-                obscureText: _obscureNew,
-                decoration: InputDecoration(
-                  labelText: 'New password',
-                  suffixIcon: IconButton(
-                    onPressed: () => setState(() => _obscureNew = !_obscureNew),
-                    icon: Icon(
-                      _obscureNew
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
+                SizedBox(height: 12.h),
+                TextField(
+                  controller: _newController,
+                  obscureText: _obscureNew,
+                  decoration: InputDecoration(
+                    labelText: 'New password',
+                    suffixIcon: IconButton(
+                      onPressed: () =>
+                          setState(() => _obscureNew = !_obscureNew),
+                      icon: Icon(
+                        _obscureNew
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              SizedBox(height: 12.h),
-              TextField(
-                controller: _confirmController,
-                obscureText: _obscureConfirm,
-                decoration: InputDecoration(
-                  labelText: 'Confirm new password',
-                  suffixIcon: IconButton(
-                    onPressed: () =>
-                        setState(() => _obscureConfirm = !_obscureConfirm),
-                    icon: Icon(
-                      _obscureConfirm
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
+                SizedBox(height: 12.h),
+                TextField(
+                  controller: _confirmController,
+                  obscureText: _obscureConfirm,
+                  decoration: InputDecoration(
+                    labelText: 'Confirm new password',
+                    suffixIcon: IconButton(
+                      onPressed: () =>
+                          setState(() => _obscureConfirm = !_obscureConfirm),
+                      icon: Icon(
+                        _obscureConfirm
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              SizedBox(height: 20.h),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: _isSubmitting
-                          ? null
-                          : () => Navigator.of(context).pop(false),
-                      child: const Text('Cancel'),
+                SizedBox(height: 20.h),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: _isSubmitting
+                            ? null
+                            : () => Navigator.of(context).pop(false),
+                        child: const Text('Cancel'),
+                      ),
                     ),
-                  ),
-                  SizedBox(width: 12.w),
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: _isSubmitting ? null : _submit,
-                      child: _isSubmitting
-                          ? SizedBox(
-                              width: 16.r,
-                              height: 16.r,
-                              child: const CircularProgressIndicator(
-                                strokeWidth: 2,
-                              ),
-                            )
-                          : const Text('Update'),
+                    SizedBox(width: 12.w),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: _isSubmitting ? null : _submit,
+                        child: _isSubmitting
+                            ? SizedBox(
+                                width: 16.r,
+                                height: 16.r,
+                                child: const CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Text('Update'),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

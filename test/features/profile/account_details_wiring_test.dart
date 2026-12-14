@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -259,5 +261,60 @@ void main() {
       find.text('Password changed. Your other devices were signed out.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('the password dialog cannot lose the replacement session', (
+    tester,
+  ) async {
+    final answer = Completer<ResponseBody>();
+    final source = ProfileRemoteDataSource(dio: fakeDio((o) => answer.future));
+    final auth = _FakeAuth();
+
+    await _pump(
+      tester,
+      const ProfilePage(),
+      overrides: [
+        authProvider.overrideWith(() => auth),
+        profileRemoteDataSourceProvider.overrideWithValue(source),
+        clientProfileProvider.overrideWith(
+          (ref) async => ClientProfile(
+            id: 'user-1',
+            fullName: 'Test User',
+            email: 'a@example.invalid',
+            phoneNumber: '08000000000',
+            isEmailVerified: true,
+            isActive: true,
+            createdAt: DateTime(2026),
+          ),
+        ),
+      ],
+    );
+
+    await tester.ensureVisible(find.text('Change Password'));
+    await tester.tap(find.text('Change Password'));
+    await tester.pumpAndSettle();
+    for (final (label, value) in [
+      ('Current password', 'First-password-1'),
+      ('New password', 'Another-password-3'),
+      ('Confirm new password', 'Another-password-3'),
+    ]) {
+      await tester.enterText(find.widgetWithText(TextField, label), value);
+    }
+    await tester.tap(find.text('Update'));
+    await tester.pump();
+
+    // A tap outside does not close it while the request is out.
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(Dialog), findsOneWidget);
+
+    // Even if something else closes it, the token is still stored.
+    Navigator.of(tester.element(find.byType(Dialog))).pop();
+    await tester.pumpAndSettle();
+    answer.complete(jsonResponse({'token': 'replacement-token'}));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(auth.savedToken, 'replacement-token');
   });
 }

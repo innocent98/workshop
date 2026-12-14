@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -231,4 +233,29 @@ void main() {
     });
     expect(find.text('Confirm email'), findsOneWidget);
   });
+
+  testWidgets(
+    'leaving the page mid-confirmation still stores the new session',
+    (tester) async {
+      final answer = Completer<ResponseBody>();
+      await _open(tester, (o) async {
+        if (o.path.endsWith('change-request')) {
+          return jsonResponse({'success': true});
+        }
+        return answer.future;
+      });
+      await _sendCode(tester);
+      await tester.enterText(find.byType(TextField), '123456');
+      await tester.tap(find.text('Confirm email'));
+      await tester.pump();
+
+      Navigator.of(tester.element(find.byType(ChangeEmailPage))).pop();
+      await tester.pumpAndSettle();
+      answer.complete(_confirmed());
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(_auth.savedToken, 'new-token');
+    },
+  );
 }

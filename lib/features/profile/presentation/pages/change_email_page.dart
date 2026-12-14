@@ -129,25 +129,27 @@ class _ChangeEmailPageState extends ConsumerState<ChangeEmailPage> {
     }
     _start();
 
+    // Read before the request: leaving the page must not lose the new token.
+    final source = ref.read(profileRemoteDataSourceProvider);
+    final auth = ref.read(authProvider.notifier);
+    final user = ref.read(authProvider).value;
+    final providers = ProviderScope.containerOf(context, listen: false);
+    final code = _codeController.text;
+
     try {
       // The old token is revoked as soon as the server accepts the code.
       final result = await AuthSessionService.instance.replacingToken(() async {
-        final result = await ref
-            .read(profileRemoteDataSourceProvider)
-            .confirmEmailChange(_codeController.text);
-        final user = ref.read(authProvider).value;
+        final result = await source.confirmEmailChange(code);
         if (user != null) {
-          await ref
-              .read(authProvider.notifier)
-              .updateUser(
-                user.copyWith(email: result.email),
-                token: result.token,
-              );
+          await auth.updateUser(
+            user.copyWith(email: result.email),
+            token: result.token,
+          );
         }
         return result;
       });
-      ref.invalidate(clientProfileProvider);
-      ref.invalidate(artisanProfileProvider);
+      providers.invalidate(clientProfileProvider);
+      providers.invalidate(artisanProfileProvider);
       if (!mounted) return;
       Navigator.of(context).pop(
         result.googleSignInRemoved
