@@ -19,6 +19,8 @@ import '../../domain/payment_verification.dart';
 import '../providers/artisan_bookings_provider.dart';
 import '../providers/payment_verification_provider.dart';
 import '../widgets/dispute_completion_dialog.dart';
+import '../widgets/refund_review_notice.dart';
+import '../widgets/request_refund_dialog.dart';
 import '../widgets/pending_payment_banner.dart';
 import '../widgets/completed_booking_card.dart';
 import '../widgets/ongoing_booking_card.dart';
@@ -48,6 +50,7 @@ class _BookingsPageState extends ConsumerState<BookingsPage> {
   final Set<int> _confirmingCompletionBookingIds = <int>{};
   final Set<int> _negotiationSubmittingBookingIds = <int>{};
   final Set<int> _disputingBookingIds = <int>{};
+  final Set<int> _refundRequestingBookingIds = <int>{};
 
   List<String> get _filters => _mainTabIndex == 0
       ? const ['All', 'Requested', 'Ongoing']
@@ -97,6 +100,7 @@ class _BookingsPageState extends ConsumerState<BookingsPage> {
           booking.status == ArtisanBookingStatus.disputed ||
           booking.completionDisputedAt != null,
       disputeReason: booking.completionDisputeReason,
+      isRefundUnderReview: booking.isRefundUnderReview,
     );
   }
 
@@ -372,6 +376,38 @@ class _BookingsPageState extends ConsumerState<BookingsPage> {
     }
   }
 
+  Future<void> _requestRefund(ArtisanBooking booking) async {
+    if (_refundRequestingBookingIds.contains(booking.id)) return;
+
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (_) => const RequestRefundDialog(),
+    );
+    if (reason == null || !mounted) return;
+
+    setState(() => _refundRequestingBookingIds.add(booking.id));
+    final notifier = ref.read(artisanBookingsProvider.notifier);
+    String message;
+    try {
+      await notifier.requestRefund(bookingId: booking.id, reason: reason);
+      message = 'Refund request sent. Our team will review it.';
+    } catch (e) {
+      final refused = e is ApiException && (e.statusCode ?? 500) < 500;
+      message = refused
+          ? userMessage(e)
+          : "We couldn't confirm your refund request was sent. "
+                'Check this booking before trying again.';
+      // A lost reply does not mean a lost request, and a refusal means the
+      // card is out of date: re-read either way.
+      await notifier.refreshSilently();
+    }
+    if (!mounted) return;
+    setState(() => _refundRequestingBookingIds.remove(booking.id));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Future<void> _confirmJobCompletion(ArtisanBooking booking) async {
     if (_confirmingCompletionBookingIds.contains(booking.id)) return;
 
@@ -499,6 +535,10 @@ class _BookingsPageState extends ConsumerState<BookingsPage> {
           booking: booking,
           onTap: () => _openDetails(item),
           onCallTap: () => _callArtisan(item),
+          onRefundTap: item.canRequestRefund
+              ? () => _requestRefund(item)
+              : null,
+          isRequestingRefund: _refundRequestingBookingIds.contains(item.id),
         );
       }
       if (item.status == ArtisanBookingStatus.accepted) {
@@ -870,12 +910,19 @@ class _BookingDetailSheet extends StatelessWidget {
     final date = DateFormat(
       'EEE, d MMM yyyy • hh:mm a',
     ).format(booking.jobDate);
-    final paymentBadge = _paymentBadgeForStatus(booking.status);
+    final paymentBadge = booking.isRefundUnderReview
+        ? const _PaymentBadge(
+            label: 'Payment on hold',
+            backgroundColor: Color(0xFFFFF6E5),
+            textColor: Color(0xFF8A5A00),
+            icon: Icons.hourglass_top,
+          )
+        : _paymentBadgeForStatus(booking.status);
     return SafeArea(
       top: false,
       child: SizedBox(
         width: double.infinity,
-        child: Padding(
+        child: SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 20.h),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -908,9 +955,13 @@ class _BookingDetailSheet extends StatelessWidget {
               BodyText('Date: $date', size: BodySize.small),
               SizedBox(height: 4.h),
               BodyText(
-                'Status: ${_prettyStatus(booking.status)}',
+                'Status: ${booking.isRefundUnderReview ? 'Refund under review' : _prettyStatus(booking.status)}',
                 size: BodySize.small,
               ),
+              if (booking.isRefundUnderReview) ...[
+                SizedBox(height: 8.h),
+                const RefundReviewNotice(forArtisan: false),
+              ],
               SizedBox(height: 8.h),
               Container(
                 padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.h),

@@ -98,6 +98,9 @@ class ArtisanBooking {
   final DateTime? completionConfirmationDeadlineAt;
   final DateTime? completionDisputedAt;
   final String? completionDisputeReason;
+
+  /// `refund_request`, `completion_dispute` or null when nothing is disputed.
+  final String? disputeType;
   final List<BookingProgressLog> progressLogs;
   final String? cancellationReason;
   final String? rejectionReason;
@@ -150,6 +153,7 @@ class ArtisanBooking {
     this.completionConfirmationDeadlineAt,
     this.completionDisputedAt,
     this.completionDisputeReason,
+    this.disputeType,
     this.progressLogs = const [],
     this.cancellationReason,
     this.rejectionReason,
@@ -172,7 +176,17 @@ class ArtisanBooking {
         : AcceptStep.negotiate;
   }
 
+  bool get canRequestRefund =>
+      status == ArtisanBookingStatus.paid ||
+      status == ArtisanBookingStatus.inProgress;
+
+  /// The status check matters: a refunded booking keeps its dispute type.
+  bool get isRefundUnderReview =>
+      status == ArtisanBookingStatus.disputed &&
+      disputeType == 'refund_request';
+
   bool get isUpcoming =>
+      isRefundUnderReview ||
       status == ArtisanBookingStatus.pending ||
       status == ArtisanBookingStatus.accepted ||
       status == ArtisanBookingStatus.paid ||
@@ -211,6 +225,7 @@ class ArtisanBooking {
     DateTime? completionConfirmationDeadlineAt,
     DateTime? completionDisputedAt,
     String? completionDisputeReason,
+    String? disputeType,
     List<BookingProgressLog>? progressLogs,
   }) {
     return ArtisanBooking(
@@ -268,6 +283,7 @@ class ArtisanBooking {
       completionDisputedAt: completionDisputedAt ?? this.completionDisputedAt,
       completionDisputeReason:
           completionDisputeReason ?? this.completionDisputeReason,
+      disputeType: disputeType ?? this.disputeType,
       progressLogs: progressLogs ?? this.progressLogs,
       cancellationReason: cancellationReason ?? this.cancellationReason,
       rejectionReason: rejectionReason ?? this.rejectionReason,

@@ -4,7 +4,14 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/widgets/common/avatar_placeholder.dart';
 import '../../../../core/widgets/text/text_widgets.dart';
 
-enum ArtisanJobStatus { ongoing, next, pending, completed, cancelled }
+enum ArtisanJobStatus {
+  ongoing,
+  next,
+  pending,
+  completed,
+  cancelled,
+  underReview,
+}
 
 class ArtisanJobCard extends StatelessWidget {
   final String serviceName;
@@ -186,7 +193,8 @@ class ArtisanJobCard extends StatelessWidget {
           ),
         ),
         if (status != ArtisanJobStatus.completed &&
-            status != ArtisanJobStatus.cancelled)
+            status != ArtisanJobStatus.cancelled &&
+            status != ArtisanJobStatus.underReview)
           _buildDirectionsButton()
         else if (price != null)
           BodyText(
@@ -251,7 +259,8 @@ class ArtisanJobCard extends StatelessWidget {
 
   Widget _buildFooter() {
     if (status == ArtisanJobStatus.completed ||
-        status == ArtisanJobStatus.cancelled) {
+        status == ArtisanJobStatus.cancelled ||
+        status == ArtisanJobStatus.underReview) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -421,17 +430,27 @@ class ArtisanJobCard extends StatelessWidget {
         label ??
         statusTagLabel ??
         (status == ArtisanJobStatus.completed ? 'Completed' : 'Cancelled');
+    final underReview = status == ArtisanJobStatus.underReview;
     Color tagColor =
         color ??
         (status == ArtisanJobStatus.completed
             ? const Color(0xFFE8F5E9)
+            : underReview
+            ? const Color(0xFFFFF6E5)
             : const Color(0xFFFFEBEE));
     Color tagTextColor =
         textColor ??
-        (status == ArtisanJobStatus.completed ? Colors.green : Colors.red);
-    IconData? icon = status == ArtisanJobStatus.completed
-        ? Icons.check_circle
-        : (status == ArtisanJobStatus.cancelled ? Icons.cancel : null);
+        (status == ArtisanJobStatus.completed
+            ? Colors.green
+            : underReview
+            ? const Color(0xFF8A5A00)
+            : Colors.red);
+    IconData? icon = switch (status) {
+      ArtisanJobStatus.completed => Icons.check_circle,
+      ArtisanJobStatus.cancelled => Icons.cancel,
+      ArtisanJobStatus.underReview => Icons.hourglass_top,
+      _ => null,
+    };
 
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),

@@ -207,6 +207,24 @@ class ArtisanBookingsRemoteDataSource {
     }
   }
 
+  Future<ArtisanBookingResponseModel> requestRefund({
+    required int bookingId,
+    required String reason,
+  }) async {
+    try {
+      final response = await _dio.patch(
+        '/bookings/$bookingId/request-refund',
+        data: {'reason': reason.trim()},
+      );
+      return ArtisanBookingResponseModel.fromJson(
+        response.data as Map<String, dynamic>,
+      );
+    } on DioException catch (e) {
+      _logger.e('Failed to request a refund for $bookingId: ${e.message}');
+      throw mapDioError(e);
+    }
+  }
+
   Future<ArtisanBookingResponseModel> negotiateBooking({
     required int bookingId,
     required double negotiatedAmount,

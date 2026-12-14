@@ -403,15 +403,22 @@ class _ArtisanJobsPageState extends ConsumerState<ArtisanJobsPage> {
       case ArtisanBookingStatus.cancelled:
       case ArtisanBookingStatus.disputed:
       case ArtisanBookingStatus.unknown:
+        final underReview = booking.isRefundUnderReview;
         return ArtisanJobCard(
-          status: ArtisanJobStatus.cancelled,
+          status: underReview
+              ? ArtisanJobStatus.underReview
+              : ArtisanJobStatus.cancelled,
           serviceName: serviceName,
           clientName: clientName,
           clientAvatar: avatar,
-          price: _formatBudget(booking),
+          price: underReview
+              ? _formatAgreedAmount(booking)
+              : _formatBudget(booking),
           timeInfo: timeInfo,
           primaryActionLabel: 'View Details',
-          statusTagLabel: booking.status == ArtisanBookingStatus.disputed
+          statusTagLabel: underReview
+              ? 'Refund under review'
+              : booking.status == ArtisanBookingStatus.disputed
               ? 'Disputed'
               : null,
           neededServices: neededServices,
