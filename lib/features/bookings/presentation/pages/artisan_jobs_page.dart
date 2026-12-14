@@ -16,6 +16,7 @@ import '../../../../core/network/dio_error_mapper.dart';
 import '../../../../core/widgets/common/error_state.dart';
 import '../../../../core/utils/money_format.dart';
 import '../widgets/negotiation_dialog.dart';
+import '../../domain/job_directions.dart';
 
 class ArtisanJobsPage extends ConsumerStatefulWidget {
   const ArtisanJobsPage({super.key});
@@ -539,31 +540,17 @@ class _ArtisanJobsPageState extends ConsumerState<ArtisanJobsPage> {
   }
 
   Future<void> _openDirections(ArtisanBooking booking) async {
-    Uri mapUri;
-
-    if (booking.jobLatitude != null && booking.jobLongitude != null) {
-      mapUri = Uri.https('www.google.com', '/maps/dir/', {
-        'api': '1',
-        'destination': '${booking.jobLatitude},${booking.jobLongitude}',
-        'travelmode': 'driving',
-      });
-    } else {
-      final address = booking.jobAddress.trim();
-      if (address.isEmpty) {
-        if (!mounted) {
-          return;
-        }
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Job location is not available')),
-        );
-        return;
-      }
-
-      mapUri = Uri.https('www.google.com', '/maps/dir/', {
-        'api': '1',
-        'destination': address,
-        'travelmode': 'driving',
-      });
+    final mapUri = jobDirectionsUri(
+      address: booking.jobAddress,
+      latitude: booking.jobLatitude,
+      longitude: booking.jobLongitude,
+    );
+    if (mapUri == null) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Job location is not available')),
+      );
+      return;
     }
 
     final launched = await launchUrl(

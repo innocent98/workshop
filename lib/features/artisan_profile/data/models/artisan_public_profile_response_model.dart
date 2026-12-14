@@ -14,6 +14,7 @@ class ArtisanPublicProfileResponseModel {
   final int totalRatings;
   final int totalJobsCompleted;
   final int? responseTimeAvgMinutes;
+  final String? availabilityStatus;
 
   const ArtisanPublicProfileResponseModel({
     required this.id,
@@ -28,6 +29,7 @@ class ArtisanPublicProfileResponseModel {
     required this.totalRatings,
     required this.totalJobsCompleted,
     this.responseTimeAvgMinutes,
+    this.availabilityStatus,
   });
 
   factory ArtisanPublicProfileResponseModel.fromJson(
@@ -48,6 +50,7 @@ class ArtisanPublicProfileResponseModel {
       // null and absent both mean "no data yet".
       responseTimeAvgMinutes: (json['response_time_avg_minutes'] as num?)
           ?.toInt(),
+      availabilityStatus: json['availability_status'] as String?,
     );
   }
 
@@ -69,6 +72,8 @@ class ArtisanPublicProfileResponseModel {
       totalRatings: totalRatings,
       totalJobsCompleted: totalJobsCompleted,
       responseTimeAvgMinutes: responseTimeAvgMinutes,
+      isAvailable:
+          availabilityStatus == null || availabilityStatus == 'available',
     );
   }
 }

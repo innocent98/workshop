@@ -12,6 +12,7 @@ import '../../features/notifications/presentation/providers/notifications_provid
 import '../../features/search/presentation/providers/all_artisans_provider.dart';
 import '../../features/search/presentation/providers/nearby_artisans_provider.dart';
 import '../../features/search/presentation/providers/search_artisans_by_query_provider.dart';
+import '../../features/search/presentation/providers/service_location_provider.dart';
 import '../../features/verification/presentation/providers/verification_provider.dart';
 import '../models/user.dart';
 import 'auth_provider.dart';
@@ -42,6 +43,8 @@ final List<ProviderOrFamily> userScopedProviders = <ProviderOrFamily>[
   nearbyArtisansProvider,
   allArtisansProvider,
   searchArtisansByQueryProvider,
+  serviceLocationOverrideProvider,
+  searchOriginProvider,
   verificationStatusProvider,
   verificationFlowProvider,
   registrationProvider,

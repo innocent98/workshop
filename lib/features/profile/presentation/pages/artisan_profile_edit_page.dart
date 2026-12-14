@@ -37,6 +37,7 @@ class _ArtisanProfileEditPageState
   late final TextEditingController _rateMinController;
   late final TextEditingController _rateMaxController;
   late final TextEditingController _radiusController;
+  late final String _initialRadiusText;
 
   bool _isSaving = false;
   bool _isLoadingSelectedServices = true;
@@ -69,9 +70,9 @@ class _ArtisanProfileEditPageState
     _rateMaxController = TextEditingController(
       text: widget.profile.hourlyRateMax?.toStringAsFixed(0) ?? '',
     );
-    _radiusController = TextEditingController(
-      text: widget.profile.serviceRadiusKm?.toStringAsFixed(0) ?? '10',
-    );
+    _initialRadiusText =
+        widget.profile.serviceRadiusKm?.toStringAsFixed(0) ?? '';
+    _radiusController = TextEditingController(text: _initialRadiusText);
     _loadSelectedServices();
   }
 
@@ -134,7 +135,8 @@ class _ArtisanProfileEditPageState
     final minRate = double.tryParse(_rateMinController.text.trim());
     final maxRate = double.tryParse(_rateMaxController.text.trim());
     final years = int.tryParse(_yearsController.text.trim());
-    final radius = double.tryParse(_radiusController.text.trim());
+    final radiusText = _radiusController.text.trim();
+    final radius = double.tryParse(radiusText);
     final fullName = _fullNameController.text.trim();
     final phone = _phoneController.text.trim();
 
@@ -156,7 +158,9 @@ class _ArtisanProfileEditPageState
       return;
     }
 
-    if (radius != null && (radius < 1 || radius > 100)) {
+    // Unreadable text must not pass as empty, which removes the limit.
+    if (radiusText.isNotEmpty &&
+        (radius == null || radius < 1 || radius > 100)) {
       _showMessage('Service radius must be between 1 and 100 km');
       return;
     }
@@ -182,6 +186,7 @@ class _ArtisanProfileEditPageState
             yearsOfExperience: years,
             hourlyRateMin: minRate,
             hourlyRateMax: maxRate,
+            updateServiceRadius: radiusText != _initialRadiusText,
             serviceRadiusKm: radius,
           );
       final user = ref.read(authProvider).value;
@@ -326,6 +331,7 @@ class _ArtisanProfileEditPageState
                     'Radius (km)',
                     _radiusController,
                     keyboard: TextInputType.number,
+                    helperText: 'Empty means no limit',
                   ),
                 ),
               ],
@@ -480,6 +486,7 @@ class _ArtisanProfileEditPageState
     TextEditingController controller, {
     int maxLines = 1,
     TextInputType keyboard = TextInputType.text,
+    String? helperText,
   }) {
     return Padding(
       padding: EdgeInsets.only(bottom: 12.h),
@@ -489,6 +496,8 @@ class _ArtisanProfileEditPageState
         keyboardType: keyboard,
         decoration: InputDecoration(
           labelText: label,
+          helperText: helperText,
+          helperStyle: TextStyle(fontSize: 9.sp),
           labelStyle: TextStyle(fontSize: 10.sp),
           floatingLabelStyle: TextStyle(fontSize: 10.sp),
           hintStyle: TextStyle(fontSize: 10.sp),

@@ -13,6 +13,8 @@ import '../widgets/service_category_chip.dart';
 import '../widgets/artisan_card.dart';
 import '../../../services/presentation/providers/services_provider.dart';
 import '../../../search/presentation/providers/nearby_artisans_provider.dart';
+import '../../../search/presentation/providers/service_location_provider.dart';
+import '../widgets/chosen_location_line.dart';
 import '../../../notifications/presentation/providers/notifications_provider.dart';
 import '../../../../core/network/dio_error_mapper.dart';
 
@@ -76,6 +78,10 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
 
   void _onBookServiceTap() {
     _onSearchTap();
+  }
+
+  void _onScheduleServiceTap() {
+    context.push('${AppRoutes.serviceCategories}?mode=schedule');
   }
 
   @override
@@ -273,9 +279,29 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
                         padding: EdgeInsets.symmetric(
                           horizontal: AppSizes.spacing,
                         ),
-                        child: PrimaryButton(
-                          label: 'Book Service',
-                          onPressed: _onBookServiceTap,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: PrimaryButton(
+                                label: 'Book Service',
+                                onPressed: _onBookServiceTap,
+                              ),
+                            ),
+                            SizedBox(width: AppSizes.spacingSmall),
+                            Expanded(
+                              child: SizedBox(
+                                height: AppSizes.buttonHeight,
+                                child: OutlinedButton(
+                                  onPressed: _onScheduleServiceTap,
+                                  child: const Text(
+                                    'Schedule Service',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       SizedBox(height: AppSizes.spacingLarge + 8.h),
@@ -307,6 +333,8 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
                           ],
                         ),
                       ),
+                      if (ref.watch(serviceLocationOverrideProvider) != null)
+                        const ChosenLocationLine(),
                       SizedBox(height: AppSizes.spacing),
 
                       // Artisans Horizontal List

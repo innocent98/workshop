@@ -1,19 +1,19 @@
+import '../../domain/models/artisan_filters.dart';
+
 class SearchArtisansRequest {
   final double latitude;
   final double longitude;
   final double radiusKm;
-  final bool verifiedOnly;
-  final int? limit;
-  final int? offset;
+  final ArtisanFilters filters;
+  final int? pageSize;
   final List<String>? serviceIds;
 
   const SearchArtisansRequest({
     required this.latitude,
     required this.longitude,
     this.radiusKm = 10.0,
-    this.verifiedOnly = true,
-    this.limit,
-    this.offset,
+    this.filters = const ArtisanFilters(),
+    this.pageSize,
     this.serviceIds,
   });
 
@@ -24,11 +24,15 @@ class SearchArtisansRequest {
       'latitude': latitude,
       'longitude': longitude,
       'radius_km': clampedRadius,
-      'verified_only': verifiedOnly,
+      'verified_only': filters.verifiedOnly,
+      'sort_by': filters.sort.sortBy,
+      'sort_order': filters.sort.sortOrder,
     };
 
-    if (limit != null) params['limit'] = limit;
-    if (offset != null) params['offset'] = offset;
+    if (filters.minRating != null) params['min_rating'] = filters.minRating;
+    if (filters.minPrice != null) params['min_hourly_rate'] = filters.minPrice;
+    if (filters.maxPrice != null) params['max_hourly_rate'] = filters.maxPrice;
+    if (pageSize != null) params['page_size'] = pageSize;
     if (serviceIds != null && serviceIds!.isNotEmpty) {
       params['service_ids'] = serviceIds!.join(',');
     }

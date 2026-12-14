@@ -4,10 +4,14 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
+import '../../../../core/network/api_exception.dart';
 import '../../../../core/providers/location_provider.dart';
 import '../../../../core/widgets/common/avatar_placeholder.dart';
 import '../../../../core/widgets/common/verified_badge.dart';
 import '../../../../core/widgets/text/text_widgets.dart';
+import '../widgets/artisan_unavailable_notice.dart';
+import '../widgets/job_address_field.dart';
+import '../widgets/location_needed.dart';
 import '../widgets/service_checkbox.dart';
 import '../../../artisan_profile/presentation/providers/artisan_public_profile_providers.dart';
 import '../../../bookings/presentation/providers/artisan_bookings_provider.dart';
@@ -15,6 +19,9 @@ import '../../../client_home/domain/models/artisan.dart';
 import '../../../client_profile/presentation/providers/client_profile_provider.dart';
 import '../../../services/presentation/providers/services_provider.dart';
 import '../../data/booking_remote_datasource.dart';
+import '../../domain/job_location.dart';
+import '../refresh_unavailable_artisan.dart';
+import '../../../search/presentation/providers/service_location_provider.dart';
 import '../../../../core/network/dio_error_mapper.dart';
 
 class ScheduleServicePage extends ConsumerStatefulWidget {
@@ -31,8 +38,8 @@ class _ScheduleServicePageState extends ConsumerState<ScheduleServicePage> {
   final TextEditingController _notesController = TextEditingController();
   final TextEditingController _minBudgetController = TextEditingController();
   final TextEditingController _maxBudgetController = TextEditingController();
-  final BookingRemoteDataSource _bookingRemoteDataSource =
-      BookingRemoteDataSource();
+  final TextEditingController _addressController = TextEditingController();
+  String? _addressError;
   bool _isSubmitting = false;
   late final Set<int> _selectedServiceIndexes;
 
@@ -54,6 +61,7 @@ class _ScheduleServicePageState extends ConsumerState<ScheduleServicePage> {
 
   @override
   void dispose() {
+    _addressController.dispose();
     _notesController.dispose();
     _minBudgetController.dispose();
     _maxBudgetController.dispose();
@@ -61,6 +69,9 @@ class _ScheduleServicePageState extends ConsumerState<ScheduleServicePage> {
   }
 
   Future<void> _onScheduleAppointment() async {
+    // Ask for what is missing before asking about the budget.
+    if (_jobSite() == null) return;
+
     final includeBudget = await showModalBottomSheet<bool>(
       context: context,
       backgroundColor: AppColors.surface,
@@ -85,6 +96,32 @@ class _ScheduleServicePageState extends ConsumerState<ScheduleServicePage> {
 
     if (includeBudget == null) return;
     await _submitBooking(ignoreBudget: !includeBudget);
+  }
+
+  /// The address and map point to send, or null after telling the customer
+  /// what is missing.
+  ({String address, JobCoordinates coordinates})? _jobSite() {
+    final address = _addressController.text.trim();
+    final error = jobAddressError(address);
+    setState(() => _addressError = error);
+    if (error != null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error)));
+      return null;
+    }
+
+    final coordinates = resolveJobCoordinates(
+      address: address,
+      chosen: ref.read(serviceLocationOverrideProvider),
+      profile: ref.read(clientProfileProvider).asData?.value,
+      device: ref.read(locationProvider).asData?.value,
+    );
+    if (coordinates == null) {
+      showLocationNeeded(context, ref);
+      return null;
+    }
+    return (address: address, coordinates: coordinates);
   }
 
   double? _parseBudget(String value) {
@@ -207,15 +244,8 @@ class _ScheduleServicePageState extends ConsumerState<ScheduleServicePage> {
       return;
     }
 
-    final locationData = ref.read(locationProvider).asData?.value;
-    final clientProfile = ref.read(clientProfileProvider).asData?.value;
-    final latitude =
-        clientProfile?.locationLatitude ?? locationData?.latitude ?? 6.5244;
-    final longitude =
-        clientProfile?.locationLongitude ?? locationData?.longitude ?? 3.3792;
-    final address = (clientProfile?.locationAddress?.trim().isNotEmpty ?? false)
-        ? clientProfile!.locationAddress!.trim()
-        : '${latitude.toStringAsFixed(5)}, ${longitude.toStringAsFixed(5)}';
+    final site = _jobSite();
+    if (site == null) return;
 
     final notes = _notesController.text.trim();
     final selectedServiceNames = selectedServices.map((s) => s.name).toList();
@@ -225,17 +255,19 @@ class _ScheduleServicePageState extends ConsumerState<ScheduleServicePage> {
 
     setState(() => _isSubmitting = true);
     try {
-      await _bookingRemoteDataSource.createBooking(
-        artisanId: widget.artisan.id,
-        serviceIds: selectedServiceIds,
-        jobDateUtc: scheduled.toUtc(),
-        jobAddress: address,
-        jobLatitude: latitude,
-        jobLongitude: longitude,
-        budgetMin: minBudget,
-        budgetMax: maxBudget,
-        jobDescription: description,
-      );
+      await ref
+          .read(bookingRemoteDataSourceProvider)
+          .createBooking(
+            artisanId: widget.artisan.id,
+            serviceIds: selectedServiceIds,
+            jobDateUtc: scheduled.toUtc(),
+            jobAddress: site.address,
+            jobLatitude: site.coordinates.latitude,
+            jobLongitude: site.coordinates.longitude,
+            budgetMin: minBudget,
+            budgetMax: maxBudget,
+            jobDescription: description,
+          );
 
       if (!mounted) return;
       // Bookings tab must show the new request without a pull-to-refresh.
@@ -246,6 +278,10 @@ class _ScheduleServicePageState extends ConsumerState<ScheduleServicePage> {
       context.pop();
     } catch (e) {
       if (!mounted) return;
+      if (e is ApiException && e.code == 'artisan_unavailable') {
+        // Shows the notice here and takes them off the lists behind this form.
+        refreshUnavailableArtisan(ref, widget.artisan.id);
+      }
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(userMessage(e))));
@@ -288,6 +324,9 @@ class _ScheduleServicePageState extends ConsumerState<ScheduleServicePage> {
       artisanPublicProfileProvider(widget.artisan.id),
     );
     final artisanLocation = artisanProfileAsync.asData?.value.locationAddress;
+    final unavailable = artisanProfileAsync.asData?.value.isAvailable == false;
+    // Keeps the device position loading so it is ready when they submit.
+    ref.watch(locationProvider);
 
     final serviceOptions = _serviceOptions();
 
@@ -494,6 +533,17 @@ class _ScheduleServicePageState extends ConsumerState<ScheduleServicePage> {
 
                     SizedBox(height: AppSizes.spacing),
 
+                    JobAddressField(
+                      controller: _addressController,
+                      errorText: _addressError,
+                      onChanged: (_) {
+                        if (_addressError != null) {
+                          setState(() => _addressError = null);
+                        }
+                      },
+                    ),
+                    SizedBox(height: AppSizes.spacing),
+
                     // Additional Note Section
                     RichText(
                       text: TextSpan(
@@ -559,16 +609,26 @@ class _ScheduleServicePageState extends ConsumerState<ScheduleServicePage> {
               ),
             ),
 
+            if (unavailable)
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: AppSizes.spacing),
+                child: const ArtisanUnavailableNotice(),
+              ),
+
             // Bottom Button
             Padding(
               padding: EdgeInsets.all(AppSizes.spacing),
               child: GestureDetector(
-                onTap: _isSubmitting ? null : _onScheduleAppointment,
+                onTap: _isSubmitting || unavailable
+                    ? null
+                    : _onScheduleAppointment,
                 child: Container(
                   width: double.infinity,
                   padding: EdgeInsets.symmetric(vertical: 16.h),
                   decoration: BoxDecoration(
-                    color: AppColors.primary,
+                    color: unavailable
+                        ? AppColors.textTertiary
+                        : AppColors.primary,
                     borderRadius: BorderRadius.circular(AppSizes.radiusSmall),
                   ),
                   child: Center(

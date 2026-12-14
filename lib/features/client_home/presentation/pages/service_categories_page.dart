@@ -15,11 +15,13 @@ import '../../../search/presentation/widgets/search_suggestion_item.dart';
 class ServiceCategoriesPage extends ConsumerStatefulWidget {
   final String? initialCategoryId;
   final String? initialCategoryName;
+  final bool scheduleMode;
 
   const ServiceCategoriesPage({
     super.key,
     this.initialCategoryId,
     this.initialCategoryName,
+    this.scheduleMode = false,
   });
 
   @override
@@ -75,7 +77,10 @@ class _ServiceCategoriesPageState extends ConsumerState<ServiceCategoriesPage> {
     _searchFocusNode.unfocus();
 
     // Navigate to search results
-    context.push('${AppRoutes.searchResult}?query=$query');
+    final mode = widget.scheduleMode ? '&mode=schedule' : '';
+    context.push(
+      '${AppRoutes.searchResult}?query=${Uri.encodeQueryComponent(query)}$mode',
+    );
   }
 
   void _onSearchSubmitted(String query) {
