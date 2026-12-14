@@ -12,6 +12,7 @@ import 'package:workchop/core/providers/auth_provider.dart';
 import 'package:workchop/core/providers/registration_provider.dart';
 import 'package:workchop/core/providers/service_guard_provider.dart';
 import 'package:workchop/core/providers/session_reset.dart';
+import 'package:workchop/core/services/auth_session_service.dart';
 import 'package:workchop/core/services/push_token_gateway.dart';
 import 'package:workchop/core/services/token_storage_service.dart';
 import 'package:workchop/features/auth/data/datasources/auth_remote_datasource.dart';
@@ -139,9 +140,51 @@ void main() {
     await notifier.updateUser(user);
     expect(push.syncCalls, afterStart);
 
-    await notifier.updateUser(user, token: 'replacement');
+    await notifier.updateUser(
+      user,
+      token: 'replacement',
+      session: AuthSessionService.instance.session,
+    );
     await pumpEventQueue();
     expect(push.syncCalls, afterStart + 1);
+  });
+
+  group('a late account change', () {
+    test('a profile answer that arrives after signing out stores nothing, and '
+        'does not sign back in', () async {
+      await _seedSignedInDevice();
+      final container = _container(backend: _Backend(), push: _FakePush());
+      final user = (await container.read(authProvider.future))!;
+      final notifier = container.read(authProvider.notifier);
+
+      await notifier.logout();
+      await notifier.updateUser(user);
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('user_data'), isNull);
+      expect(container.read(authProvider).value, isNull);
+    });
+
+    test('a token is not stored while a sign-out is in progress, even for a '
+        'request made after it started', () async {
+      await _seedSignedInDevice();
+      final container = _container(backend: _Backend(), push: _FakePush());
+      final user = (await container.read(authProvider.future))!;
+      final notifier = container.read(authProvider.notifier);
+
+      final signOut = notifier.logout();
+      final update = notifier.updateUser(
+        user,
+        token: 'replacement',
+        session: AuthSessionService.instance.session,
+      );
+      final stored = TokenStorageService().getToken();
+
+      expect(await stored, isNot('replacement'));
+      await update;
+      await signOut;
+      await _expectDeviceCleared();
+    });
   });
 
   group('logout', () {

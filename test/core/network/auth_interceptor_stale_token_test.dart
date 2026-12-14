@@ -64,12 +64,12 @@ void main() {
       '(${replaced ? 'replaced: session kept' : 'failed: signed out'})',
       () async {
         final finish = Completer<void>();
-        final replacement = AuthSessionService.instance.replacingToken(
-          () async {
-            await finish.future;
-            if (replaced) await storage.saveToken('new-token');
-          },
-        );
+        final replacement = AuthSessionService.instance.replacingToken((
+          _,
+        ) async {
+          await finish.future;
+          if (replaced) await storage.saveToken('new-token');
+        });
         final request = get(() async {});
         await pumpEventQueue();
         expect(forced, isEmpty);
@@ -86,7 +86,7 @@ void main() {
 
   test('the replacing request does not wait for itself', () async {
     final replacement = AuthSessionService.instance.replacingToken(
-      () => get(() async {}, path: '/auth/change-password'),
+      (_) => get(() async {}, path: '/auth/change-password'),
     );
 
     await replacement.timeout(const Duration(seconds: 2));

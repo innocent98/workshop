@@ -30,7 +30,7 @@ class _FakeAuth extends AuthNotifier {
   Future<User?> build() async => _user;
 
   @override
-  Future<void> updateUser(User user, {String? token}) async {
+  Future<void> updateUser(User user, {String? token, int? session}) async {
     saved = user;
     savedToken = token;
     state = AsyncValue.data(user);

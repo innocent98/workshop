@@ -864,14 +864,14 @@ class _ChangePasswordDialogState extends ConsumerState<_ChangePasswordDialog> {
     final auth = ref.read(authProvider.notifier);
     final user = ref.read(authProvider).value;
     try {
-      await AuthSessionService.instance.replacingToken(() async {
+      await AuthSessionService.instance.replacingToken((session) async {
         final token = await source.changePassword(
           currentPassword: current,
           newPassword: next,
           confirmPassword: confirm,
         );
         if (token != null && user != null) {
-          await auth.updateUser(user, token: token);
+          await auth.updateUser(user, token: token, session: session);
         }
       });
       if (mounted) {

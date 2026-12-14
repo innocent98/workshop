@@ -23,6 +23,15 @@ class AuthSessionService {
 
   Stream<String> get forcedLogoutStream => _forcedLogoutController.stream;
 
+  int _session = 0;
+
+  /// Changes whenever a session ends, so that work started in one cannot write
+  /// into the next.
+  int get session => _session;
+
+  /// Must be called before anything belonging to the session is cleared.
+  void sessionEnded() => _session++;
+
   Future<void>? _tokenReplacement;
 
   /// Completes once a token replacement in progress is over.
@@ -30,12 +39,14 @@ class AuthSessionService {
 
   /// Runs [action], which gets a replacement token from the server and stores
   /// it. The old token stops working before the new one arrives, so a refusal
-  /// of another request is only judged once this is done.
-  Future<T> replacingToken<T>(Future<T> Function() action) async {
+  /// of another request is only judged once this is done. [action] is given the
+  /// session it started in, which storing the token requires.
+  Future<T> replacingToken<T>(Future<T> Function(int session) action) async {
+    final startedIn = _session;
     final done = Completer<void>();
     _tokenReplacement = done.future;
     try {
-      return await action();
+      return await action(startedIn);
     } finally {
       _tokenReplacement = null;
       done.complete();
@@ -43,6 +54,7 @@ class AuthSessionService {
   }
 
   Future<void> forceLogout(String reason) async {
+    sessionEnded();
     if (_isHandling) return;
     _isHandling = true;
     try {

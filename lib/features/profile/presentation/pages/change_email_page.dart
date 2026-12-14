@@ -138,12 +138,15 @@ class _ChangeEmailPageState extends ConsumerState<ChangeEmailPage> {
 
     try {
       // The old token is revoked as soon as the server accepts the code.
-      final result = await AuthSessionService.instance.replacingToken(() async {
+      final result = await AuthSessionService.instance.replacingToken((
+        session,
+      ) async {
         final result = await source.confirmEmailChange(code);
         if (user != null) {
           await auth.updateUser(
             user.copyWith(email: result.email),
             token: result.token,
+            session: session,
           );
         }
         return result;

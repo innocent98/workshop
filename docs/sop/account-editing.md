@@ -22,6 +22,7 @@ shown stale and saved back over the new one. There was no email change.
 | Session | `authProvider.updateUser(user, token:)` stores the replacement token; `AuthInterceptor` ignores a 401 for a token that has since been replaced. Both screens run inside `AuthSessionService.replacingToken`, so a 401 arriving before the new token is judged afterwards. They read what they need before the request, so closing the screen cannot lose the token |
 | Push | A replacement token re-registers the device, because the change drops the account's push registrations |
 | Change password | The dialog stores the returned token, so this device stays signed in while others are signed out |
+| Sign-out during a change | `AuthSessionService.session` changes when a session ends (sign-out, forced logout, deletion). `updateUser` requires the session the request started in and stores nothing if it has ended or a sign-out is in progress, so a late answer cannot sign the device back in. Covered by `sign_out_during_token_replacement_test.dart` and `session_end_test.dart` |
 | Name lock | A verified artisan's name is read-only with "Contact support to change your name"; it is neither validated nor sent |
 
 ## Decisions
