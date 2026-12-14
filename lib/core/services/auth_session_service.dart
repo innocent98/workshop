@@ -23,6 +23,25 @@ class AuthSessionService {
 
   Stream<String> get forcedLogoutStream => _forcedLogoutController.stream;
 
+  Future<void>? _tokenReplacement;
+
+  /// Completes once a token replacement in progress is over.
+  Future<void> get tokenSettled => _tokenReplacement ?? Future<void>.value();
+
+  /// Runs [action], which gets a replacement token from the server and stores
+  /// it. The old token stops working before the new one arrives, so a refusal
+  /// of another request is only judged once this is done.
+  Future<T> replacingToken<T>(Future<T> Function() action) async {
+    final done = Completer<void>();
+    _tokenReplacement = done.future;
+    try {
+      return await action();
+    } finally {
+      _tokenReplacement = null;
+      done.complete();
+    }
+  }
+
   Future<void> forceLogout(String reason) async {
     if (_isHandling) return;
     _isHandling = true;

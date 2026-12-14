@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import '../../../../core/services/auth_session_service.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/network/dio_error_mapper.dart';
@@ -129,20 +130,22 @@ class _ChangeEmailPageState extends ConsumerState<ChangeEmailPage> {
     _start();
 
     try {
-      final result = await ref
-          .read(profileRemoteDataSourceProvider)
-          .confirmEmailChange(_codeController.text);
-      final user = ref.read(authProvider).value;
-      if (user != null) {
-        // The old token is already revoked: store the new one before anything
-        // else asks the backend for data.
-        await ref
-            .read(authProvider.notifier)
-            .updateUser(
-              user.copyWith(email: result.email),
-              token: result.token,
-            );
-      }
+      // The old token is revoked as soon as the server accepts the code.
+      final result = await AuthSessionService.instance.replacingToken(() async {
+        final result = await ref
+            .read(profileRemoteDataSourceProvider)
+            .confirmEmailChange(_codeController.text);
+        final user = ref.read(authProvider).value;
+        if (user != null) {
+          await ref
+              .read(authProvider.notifier)
+              .updateUser(
+                user.copyWith(email: result.email),
+                token: result.token,
+              );
+        }
+        return result;
+      });
       ref.invalidate(clientProfileProvider);
       ref.invalidate(artisanProfileProvider);
       if (!mounted) return;

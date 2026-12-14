@@ -5,6 +5,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/services/auth_session_service.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/models/user.dart';
 import '../../../../core/providers/auth_provider.dart';
@@ -859,17 +860,19 @@ class _ChangePasswordDialogState extends ConsumerState<_ChangePasswordDialog> {
 
     setState(() => _isSubmitting = true);
     try {
-      final token = await ref
-          .read(profileRemoteDataSourceProvider)
-          .changePassword(
-            currentPassword: current,
-            newPassword: next,
-            confirmPassword: confirm,
-          );
-      final user = ref.read(authProvider).value;
-      if (token != null && user != null) {
-        await ref.read(authProvider.notifier).updateUser(user, token: token);
-      }
+      await AuthSessionService.instance.replacingToken(() async {
+        final token = await ref
+            .read(profileRemoteDataSourceProvider)
+            .changePassword(
+              currentPassword: current,
+              newPassword: next,
+              confirmPassword: confirm,
+            );
+        final user = ref.read(authProvider).value;
+        if (token != null && user != null) {
+          await ref.read(authProvider.notifier).updateUser(user, token: token);
+        }
+      });
       if (mounted) {
         Navigator.of(context).pop(true);
       }

@@ -18,6 +18,13 @@ class AuthInterceptor extends Interceptor {
     '/auth/login',
     '/auth/google',
   ];
+
+  /// Requests that answer with a replacement token. They must not wait for the
+  /// replacement they are part of.
+  static const _tokenReplacingPaths = <String>[
+    '/auth/change-password',
+    '/auth/me/email/change-confirm',
+  ];
   static const _authFailureHints = <String>[
     'not authenticated',
     'not authorized',
@@ -44,6 +51,9 @@ class AuthInterceptor extends Interceptor {
     final sent = options.headers['Authorization'];
     if (sent == null) return false;
     try {
+      if (!_tokenReplacingPaths.any(options.path.contains)) {
+        await AuthSessionService.instance.tokenSettled;
+      }
       final current = await _tokenStorage.getToken();
       return current != null && current.isNotEmpty && sent != 'Bearer $current';
     } catch (e) {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,17 +26,17 @@ void main() {
     addTearDown(sub.cancel);
   });
 
-  Future<void> get(Future<void> Function() beforeAnswering) async {
+  Future<void> get(
+    Future<void> Function() beforeAnswering, {
+    String path = '/anything',
+  }) async {
     final dio = fakeDio((o) async {
       await beforeAnswering();
       return jsonResponse({
         'detail': 'Could not validate credentials',
       }, status: 401);
     })..interceptors.add(AuthInterceptor());
-    await expectLater(
-      dio.get<dynamic>('/anything'),
-      throwsA(isA<DioException>()),
-    );
+    await expectLater(dio.get<dynamic>(path), throwsA(isA<DioException>()));
     await pumpEventQueue();
   }
 
@@ -52,5 +54,43 @@ void main() {
 
     expect(forced, isEmpty);
     expect(await storage.getToken(), 'new-token');
+  });
+
+  // The server has already revoked the old token, but its replacement is still
+  // on the way back to the app.
+  for (final replaced in [true, false]) {
+    test(
+      'a 401 during a token replacement is judged afterwards '
+      '(${replaced ? 'replaced: session kept' : 'failed: signed out'})',
+      () async {
+        final finish = Completer<void>();
+        final replacement = AuthSessionService.instance.replacingToken(
+          () async {
+            await finish.future;
+            if (replaced) await storage.saveToken('new-token');
+          },
+        );
+        final request = get(() async {});
+        await pumpEventQueue();
+        expect(forced, isEmpty);
+
+        finish.complete();
+        await replacement;
+        await request;
+
+        expect(forced, hasLength(replaced ? 0 : 1));
+        expect(await storage.getToken(), replaced ? 'new-token' : null);
+      },
+    );
+  }
+
+  test('the replacing request does not wait for itself', () async {
+    final replacement = AuthSessionService.instance.replacingToken(
+      () => get(() async {}, path: '/auth/change-password'),
+    );
+
+    await replacement.timeout(const Duration(seconds: 2));
+
+    expect(forced, hasLength(1));
   });
 }

@@ -19,7 +19,7 @@ shown stale and saved back over the new one. There was no email change.
 | Profile page | "Edit Profile" for clients; the Email row opens the change screen |
 | Artisan data | `ArtisanProfile` carries `email` and `phoneNumber` from the server |
 | Placeholder phone | Google accounts' generated `g...` number shows as "Not added yet" and is never pre-filled |
-| Session | `authProvider.updateUser(user, token:)` stores the replacement token; `AuthInterceptor` ignores a 401 for a token that has since been replaced |
+| Session | `authProvider.updateUser(user, token:)` stores the replacement token; `AuthInterceptor` ignores a 401 for a token that has since been replaced. Both screens run inside `AuthSessionService.replacingToken`, so a 401 arriving before the new token is judged afterwards |
 | Push | A replacement token re-registers the device, because the change drops the account's push registrations |
 | Change password | The dialog stores the returned token, so this device stays signed in while others are signed out |
 | Name lock | A verified artisan's name is read-only with "Contact support to change your name"; it is neither validated nor sent |
