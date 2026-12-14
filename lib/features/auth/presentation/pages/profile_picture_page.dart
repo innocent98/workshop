@@ -14,6 +14,7 @@ import '../../../../core/providers/registration_provider.dart';
 import '../../../../core/providers/auth_provider.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/utils/image_compressor.dart';
+import '../../domain/models/registration_data.dart';
 import '../../../onboarding/presentation/pages/user_type_selection_page.dart';
 
 class ProfilePicturePage extends ConsumerStatefulWidget {
@@ -138,20 +139,12 @@ class _ProfilePicturePageState extends ConsumerState<ProfilePicturePage> {
     setState(() => _isLoading = true);
 
     try {
-      if (_selectedImage != null) {
-        final isValidSize = await ImageCompressor.validateFileSize(
-          _selectedImage!,
-        );
-        if (!isValidSize) {
+      File? image = _selectedImage;
+      if (image != null) {
+        if (!await ImageCompressor.validateFileSize(image)) {
           throw Exception('Image size exceeds 5MB limit');
         }
-
-        final compressedImage = await ImageCompressor.compress(_selectedImage!);
-        if (compressedImage != null) {
-          await ref
-              .read(registrationProvider.notifier)
-              .uploadProfilePicture(compressedImage);
-        }
+        image = await ImageCompressor.compress(image) ?? image;
       }
 
       final registrationData = ref.read(registrationProvider).value;
@@ -161,12 +154,7 @@ class _ProfilePicturePageState extends ConsumerState<ProfilePicturePage> {
         );
       }
 
-      if (registrationData?.password != null &&
-          registrationData!.password!.isNotEmpty) {
-        await ref
-            .read(authProvider.notifier)
-            .login(registrationData.email!, registrationData.password!);
-      }
+      await _completeRegistration(registrationData!, image);
 
       ref.read(registrationProvider.notifier).clearRegistration();
 
@@ -208,6 +196,33 @@ class _ProfilePicturePageState extends ConsumerState<ProfilePicturePage> {
     }
   }
 
+  /// Finishes sign-up (with or without a photo), then signs an email account
+  /// in. Google accounts have no password and are signed in already.
+  Future<void> _completeRegistration(RegistrationData data, File? image) async {
+    final password = data.password;
+    Future<void> signIn() =>
+        ref.read(authProvider.notifier).login(data.email!, password!);
+    final canSignIn = password != null && password.isNotEmpty;
+
+    try {
+      await ref
+          .read(registrationProvider.notifier)
+          .completeProfile(bio: _bioController.text.trim(), imageFile: image);
+    } on ApiException catch (e) {
+      if (e.statusCode != 400 || !canSignIn) rethrow;
+      // An earlier attempt may have completed sign-up even though its reply or
+      // the sign-in after it was lost. Signing in settles that.
+      try {
+        await signIn();
+      } catch (_) {
+        throw e;
+      }
+      return;
+    }
+
+    if (canSignIn) await signIn();
+  }
+
   @override
   Widget build(BuildContext context) {
     final subtitle = widget.userType == UserType.artisan
@@ -217,10 +232,6 @@ class _ProfilePicturePageState extends ConsumerState<ProfilePicturePage> {
     final bioLabel = widget.userType == UserType.artisan
         ? 'Bio or Summary'
         : 'About';
-
-    final buttonLabel = _selectedImage != null || _bioController.text.isNotEmpty
-        ? 'Complete Registration'
-        : 'Continue';
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -323,11 +334,13 @@ class _ProfilePicturePageState extends ConsumerState<ProfilePicturePage> {
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  BodyText(
-                                    'Take a picture',
-                                    size: BodySize.medium,
-                                    color: AppColors.textPrimary,
-                                    fontWeight: FontWeight.w500,
+                                  Flexible(
+                                    child: BodyText(
+                                      'Take a picture',
+                                      size: BodySize.medium,
+                                      color: AppColors.textPrimary,
+                                      fontWeight: FontWeight.w500,
+                                    ),
                                   ),
                                   SizedBox(width: 8.w),
                                   Icon(
@@ -355,11 +368,13 @@ class _ProfilePicturePageState extends ConsumerState<ProfilePicturePage> {
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  BodyText(
-                                    'Upload pciture',
-                                    size: BodySize.medium,
-                                    color: AppColors.textPrimary,
-                                    fontWeight: FontWeight.w500,
+                                  Flexible(
+                                    child: BodyText(
+                                      'Upload picture',
+                                      size: BodySize.medium,
+                                      color: AppColors.textPrimary,
+                                      fontWeight: FontWeight.w500,
+                                    ),
                                   ),
                                   SizedBox(width: 8.w),
                                   Icon(
@@ -425,7 +440,9 @@ class _ProfilePicturePageState extends ConsumerState<ProfilePicturePage> {
             Padding(
               padding: EdgeInsets.all(20.w),
               child: PrimaryButton(
-                label: _isLoading ? 'Completing Registration...' : buttonLabel,
+                label: _isLoading
+                    ? 'Completing Registration...'
+                    : 'Complete Registration',
                 onPressed: _isLoading ? () {} : _handleContinue,
               ),
             ),

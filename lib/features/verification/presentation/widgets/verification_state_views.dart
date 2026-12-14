@@ -120,11 +120,16 @@ class VerificationPendingView extends StatelessWidget {
   final bool isChecking;
   final VoidCallback onCheckAgain;
 
+  /// Replaces a pending attempt that will never finish (for example the Dojah
+  /// window was closed). Null when no attempts are left.
+  final VoidCallback? onStartAgain;
+
   const VerificationPendingView({
     super.key,
     required this.pollingStopped,
     required this.isChecking,
     required this.onCheckAgain,
+    this.onStartAgain,
   });
 
   @override
@@ -135,16 +140,16 @@ class VerificationPendingView extends StatelessWidget {
         _StatusCard(
           color: AppColors.warning,
           icon: Icons.hourglass_top_rounded,
-          title: "We're checking your details",
+          title: pollingStopped ? 'No result yet' : 'Checking for your result',
           children: [
             SizedBox(height: 8.h),
             BodyText(
               pollingStopped
-                  ? "This is taking longer than usual. You can leave this "
-                        "screen, your verification will keep running. Tap "
-                        "below to check again."
-                  : 'This usually takes a few seconds. Please keep this '
-                        'screen open.',
+                  ? "We haven't received a result. If you sent your details, "
+                        'check again later. If you closed the Dojah window '
+                        'before finishing, start again.'
+                  : 'This usually takes a few seconds. If you closed the '
+                        'Dojah window before finishing, start again.',
               size: BodySize.medium,
               color: AppColors.textPrimary,
             ),
@@ -175,6 +180,18 @@ class VerificationPendingView extends StatelessWidget {
                       color: AppColors.primary,
                       fontWeight: FontWeight.w600,
                     ),
+            ),
+          ),
+        ],
+        if (onStartAgain != null) ...[
+          SizedBox(height: 8.h),
+          TextButton(
+            onPressed: onStartAgain,
+            child: BodyText(
+              'Start again',
+              size: BodySize.medium,
+              color: AppColors.primary,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],

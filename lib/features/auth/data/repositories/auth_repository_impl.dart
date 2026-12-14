@@ -87,12 +87,14 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<String> uploadProfilePicture({
+  Future<String> completeProfile({
     required String userId,
-    required File imageFile,
+    String? bio,
+    File? imageFile,
   }) async {
-    return await _remoteDataSource.uploadProfilePicture(
+    return await _remoteDataSource.completeProfile(
       userId: userId,
+      bio: bio,
       imageFile: imageFile,
     );
   }

@@ -33,6 +33,11 @@ class AuthRemoteDataSource {
       'Account deletion is not available yet. Please contact support on '
       '${SupportContact.phoneDisplay} and we will delete your account for you.';
 
+  /// Server-side failures carry operator text (e.g. a missing Firebase key).
+  static const String googleUnavailableMessage =
+      'Google sign-in is not available right now. Please sign in with your '
+      'email and password.';
+
   Future<RegisterPersonalInfoResponse> registerPersonalInfo(
     RegisterPersonalInfoRequest request,
   ) async {
@@ -99,19 +104,24 @@ class AuthRemoteDataSource {
     }
   }
 
-  Future<String> uploadProfilePicture({
+  /// The last sign-up step. It must run even with no photo: the backend refuses
+  /// to sign in an account that never reached it. Returns the picture URL, or
+  /// an empty string when there is none.
+  Future<String> completeProfile({
     required String userId,
-    required File imageFile,
+    String? bio,
+    File? imageFile,
   }) async {
     try {
-      final fileName = imageFile.path.split('/').last;
       final formData = FormData.fromMap({
         'user_id': userId,
-        'profile_picture': await MultipartFile.fromFile(
-          imageFile.path,
-          filename: fileName,
-          contentType: MediaType('image', 'jpeg'),
-        ),
+        if (bio != null && bio.isNotEmpty) 'bio': bio,
+        if (imageFile != null)
+          'profile_picture': await MultipartFile.fromFile(
+            imageFile.path,
+            filename: imageFile.path.split('/').last,
+            contentType: MediaType('image', 'jpeg'),
+          ),
       });
 
       final response = await _dio.post(
@@ -150,6 +160,10 @@ class AuthRemoteDataSource {
       );
       return LoginResponse.fromJson(response.data);
     } on DioException catch (e) {
+      final status = e.response?.statusCode;
+      if (status != null && status >= 500) {
+        throw ApiException(googleUnavailableMessage, status);
+      }
       throw _handleError(e);
     }
   }

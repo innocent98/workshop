@@ -19,6 +19,21 @@ class OngoingJobCard extends StatelessWidget {
     final clientAvatar = booking.customerProfilePictureUrl ?? '';
     final serviceName = booking.serviceName ?? 'Service Request';
     final clientName = booking.customerName ?? 'Client';
+    // The home page also shows the next job when none is under way, so the
+    // labels must not call an unpaid or unstarted job "ongoing".
+    final (header, state, action) = switch (booking.status) {
+      ArtisanBookingStatus.inProgress => (
+        'ONGOING JOB',
+        'In progress',
+        'Continue Job',
+      ),
+      ArtisanBookingStatus.paid => (
+        'PAID JOB',
+        'Ready to start',
+        'View Details',
+      ),
+      _ => ('ACCEPTED', 'Awaiting payment', 'View Details'),
+    };
 
     return GestureDetector(
       onTap: () => context.push(AppRoutes.jobDetail, extra: booking),
@@ -55,7 +70,7 @@ class OngoingJobCard extends StatelessWidget {
                         ),
                         SizedBox(width: 4.w),
                         BodyText(
-                          'ONGOING JOB',
+                          header,
                           size: BodySize.small,
                           color: Colors.white,
                           fontWeight: FontWeight.w500,
@@ -68,7 +83,7 @@ class OngoingJobCard extends StatelessWidget {
                       Icon(Icons.access_time, size: 12.r, color: Colors.white),
                       SizedBox(width: 4.w),
                       BodyText(
-                        'In progress',
+                        state,
                         size: BodySize.small,
                         color: Colors.white,
                       ),
@@ -185,7 +200,7 @@ class OngoingJobCard extends StatelessWidget {
                             minimumSize: Size(double.infinity, 40.h),
                           ),
                           child: BodyText(
-                            'Continue Job',
+                            action,
                             size: BodySize.medium,
                             color: Colors.white,
                             fontWeight: FontWeight.w600,

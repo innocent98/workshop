@@ -46,6 +46,20 @@
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 
+	<!-- Google Sign-In returns to the app through this scheme: it must equal
+	     REVERSED_CLIENT_ID in GoogleService-Info.plist, or the app crashes. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.1245303414-o0kqjk7p67f7ajpmsf61ekavg0rnn5lc</string>
+			</array>
+		</dict>
+	</array>
+
 	<!-- Camera permission -->
 	<key>NSCameraUsageDescription</key>
 	<string>Workchop uses your camera to take profile pictures and to complete identity verification (selfie and liveness check).</string>

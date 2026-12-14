@@ -156,7 +156,7 @@ class RegistrationNotifier extends Notifier<AsyncValue<RegistrationData>> {
     }
   }
 
-  Future<void> uploadProfilePicture(File imageFile) async {
+  Future<void> completeProfile({String? bio, File? imageFile}) async {
     final currentData = state.value;
     if (currentData?.userId == null) {
       throw Exception('User ID not found.');
@@ -164,8 +164,9 @@ class RegistrationNotifier extends Notifier<AsyncValue<RegistrationData>> {
 
     state = const AsyncValue.loading();
     try {
-      final profilePictureUrl = await _repository.uploadProfilePicture(
+      final profilePictureUrl = await _repository.completeProfile(
         userId: currentData!.userId!,
+        bio: bio,
         imageFile: imageFile,
       );
 

@@ -38,9 +38,10 @@ abstract class AuthRepository {
     required List<String> services,
   });
 
-  Future<String> uploadProfilePicture({
+  Future<String> completeProfile({
     required String userId,
-    required File imageFile,
+    String? bio,
+    File? imageFile,
   });
 
   Future<LoginResponse> login({

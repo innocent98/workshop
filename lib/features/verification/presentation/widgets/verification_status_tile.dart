@@ -26,7 +26,7 @@ class VerificationStatusStyle {
       case VerificationStatus.pending:
         return const VerificationStatusStyle._(
           'In review',
-          "We're checking your details",
+          'No result yet. Tap to check or start again',
           AppColors.warning,
           Icons.hourglass_top_rounded,
         );

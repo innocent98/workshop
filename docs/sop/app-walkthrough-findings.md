@@ -1,0 +1,44 @@
+# SOP: App walkthrough findings A1-A7 (branch `fix/app-walkthrough-findings`)
+
+**What shipped:** fixes for the app defects found walking the app on an iOS simulator against staging on 2026-12-14. PR: see `gh pr view` for this branch. No backend changes.
+
+## Defects and fixes
+
+| # | Defect | Root cause | Fix |
+| --- | --- | --- | --- |
+| A1 | "Continue with Google" crashed the app | `ios/Runner/Info.plist` had no URL scheme. GoogleSignIn raises a native exception for that, which Dart cannot catch. | Added `CFBundleURLTypes` with the `REVERSED_CLIENT_ID` from `GoogleService-Info.plist`. A 5xx from the backend's Google endpoint now shows "Google sign-in is not available right now. Please sign in with your email and password." |
+| A2 | Sign-up without a photo left an account that could not log in; "About" was never sent | `register/profile` was only called when a photo was picked. | `completeProfile(userId, bio, imageFile)` always completes registration; photo and bio are optional parts. If the reply is lost or login fails after completion, a retry gets 400 and falls through to login. |
+| A3 | A stuck "pending" identity check had no way out and claimed to be running | The pending view had no action. | "Start again" with a confirmation that says it uses one attempt (backend `start` supersedes the old one). Hidden when no attempts remain. Copy no longer says the check is running. |
+| A4 | "Ignore Budget" bookings showed ₦0 - ₦0 and Accept failed | A 0-0 budget means "no budget", but Accept asked for an amount inside it. | `ArtisanBooking.acceptStep` sends such bookings to price negotiation (or says it is waiting for the client). `formatBudget` shows "No budget given". |
+| A5 | Job dates shown in UTC | `job_date` was parsed and displayed without conversion. | `.toLocal()` where the API response is parsed, so every job date is covered. |
+| A6 | Accepted, unpaid booking labelled "ONGOING JOB · In progress" | The card had one label for every status. | Accepted: "ACCEPTED / Awaiting payment". Paid: "PAID JOB / Ready to start". In progress: "ONGOING JOB / In progress". |
+| A7 | Earnings title and services sheet under the status bar; "Upload pciture"; OTP boxes dropped fast input; phone field hidden behind Continue | No `SafeArea`; typo; one `TextField` per digit moved focus too late; a fixed footer took the space the keyboard left. | `SafeArea` / `useSafeArea`; typo fixed; one shared `OtpCodeField` (a single hidden field over six boxes); Continue scrolls with the form when space runs out. |
+
+## Decisions
+- **No backend change for a no-photo sign-up.** `user_id` is the only required part of `register/profile`, also after backend PR #19.
+- **One OTP field, not six.** Fixing focus hopping between six fields would keep the race. Paste and iOS one-time-code autofill also work now.
+- **Negotiation dialog moved** from the job detail page to `lib/features/bookings/presentation/widgets/negotiation_dialog.dart`, so the jobs list and artisan home use the same one.
+- **5xx only** is replaced on Google sign-in; 4xx messages from the backend are still shown as sent.
+
+## Verification
+- `flutter analyze`: no issues. Touched-area tests run locally; CI runs the full suite.
+- New tests: `test/core/config/ios_url_scheme_test.dart`, `test/core/widgets/otp_code_field_test.dart`, `test/features/artisan_home/ongoing_job_card_test.dart`, `test/features/auth/{complete_registration,google_sign_in_error,personal_information_keyboard}_test.dart`, `test/features/bookings/{job_date_timezone,no_budget}_test.dart`, four cases in `test/features/verification/verify_identity_page_test.dart`.
+
+**Simulator (iPhone 17 Pro, staging):**
+
+| Item | Result |
+| --- | --- |
+| A1 Google prompt opens, no crash | Verified up to the iOS "wants to use google.com" prompt, then cancelled. No Google sign-in was done. |
+| A7 OTP fast input | Verified on the forgot-password code screen (not submitted). |
+| A7 phone field | Reproduced before the fix. |
+| A2 | Not verified live: the sign-up email code cannot be read. Tests only. |
+| A3, A4, A5, A6, A7 Earnings and services sheet | Not verified live: they need a signed-in staging account. Tests cover A3-A6; Earnings and the sheet have no test. |
+
+## Operate / roll back
+Revert the PR. No migrations, no new dependencies. A new native build is needed for the Info.plist change (hot restart does not pick it up).
+
+## Follow-ups
+- Accounts already left incomplete cannot log in and cannot register again ("Email already registered"). Needs a backend or support step.
+- Review dates (`review_item_widget.dart`) and the notification date fallback (`notifications_page.dart`) still show UTC.
+- Google sign-in end to end needs a Firebase service account on staging.
+- The backend may accept an agreed amount of 0 on a 0-0 booking; the app no longer offers it.

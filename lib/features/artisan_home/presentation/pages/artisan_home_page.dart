@@ -24,6 +24,7 @@ import '../../../bookings/presentation/providers/artisan_bookings_provider.dart'
 import '../../../notifications/presentation/providers/notifications_provider.dart';
 import '../../../../core/network/dio_error_mapper.dart';
 import '../../../../core/utils/money_format.dart';
+import '../../../bookings/presentation/widgets/negotiation_dialog.dart';
 
 class ArtisanHomePage extends ConsumerStatefulWidget {
   const ArtisanHomePage({super.key});
@@ -990,23 +991,26 @@ class _ArtisanHomePageState extends ConsumerState<ArtisanHomePage> {
 
   Future<void> _acceptBooking(ArtisanBooking booking) async {
     double? amount;
-    final negotiationDriven =
-        booking.negotiatedAmount != null &&
-        (booking.negotiationStatus == 'pending_artisan' ||
-            booking.negotiationStatus == 'agreed');
-    if (negotiationDriven) {
-      amount = booking.negotiatedAmount;
-    } else {
-      amount = await _showAmountInputDialog(booking);
-      if (amount == null) {
+    switch (booking.acceptStep) {
+      case AcceptStep.useOffer:
+        amount = booking.negotiatedAmount;
+      case AcceptStep.askAmount:
+        amount = await _showAmountInputDialog(booking);
+      case AcceptStep.negotiate:
+        await negotiatePrice(context, ref, booking);
         return;
-      }
+      case AcceptStep.awaitClient:
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text(awaitingClientOfferMessage)),
+        );
+        return;
     }
+    if (amount == null) return;
 
     try {
       await ref
           .read(artisanBookingsProvider.notifier)
-          .acceptBooking(bookingId: booking.id, agreedAmount: amount!);
+          .acceptBooking(bookingId: booking.id, agreedAmount: amount);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Booking accepted successfully')),

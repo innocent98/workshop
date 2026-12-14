@@ -122,116 +122,127 @@ class _PersonalInformationPageState
               ),
             ),
 
-            // Scrollable Content
+            // The footer sits at the bottom when there is room and scrolls with
+            // the form when the keyboard takes it, so it never covers a field.
             Expanded(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.symmetric(horizontal: 20.w),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // SizedBox(height: 20.h),
+              child: CustomScrollView(
+                slivers: [
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Column(
+                      children: [
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 20.w),
+                          child: Form(
+                            key: _formKey,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // SizedBox(height: 20.h),
 
-                      // Title
-                      HeaderText(
-                        'Personal Information',
-                        size: HeaderSize.h3,
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      SizedBox(height: 8.h),
+                                // Title
+                                HeaderText(
+                                  'Personal Information',
+                                  size: HeaderSize.h3,
+                                  color: AppColors.primary,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                SizedBox(height: 8.h),
 
-                      // Subtitle
-                      BodyText(
-                        'Fill in your details to complete your profile.',
-                        size: BodySize.medium,
-                        color: AppColors.textSecondary,
-                      ),
-                      SizedBox(height: 32.h),
+                                // Subtitle
+                                BodyText(
+                                  'Fill in your details to complete your profile.',
+                                  size: BodySize.medium,
+                                  color: AppColors.textSecondary,
+                                ),
+                                SizedBox(height: 32.h),
 
-                      // Full Name Field
-                      AppTextField(
-                        controller: _fullNameController,
-                        label: 'Full Name',
-                        hintText: 'Jason Ndak',
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Please enter your full name';
-                          }
-                          return null;
-                        },
-                      ),
-                      SizedBox(height: 16.h),
+                                // Full Name Field
+                                AppTextField(
+                                  controller: _fullNameController,
+                                  label: 'Full Name',
+                                  hintText: 'Jason Ndak',
+                                  validator: (value) {
+                                    if (value == null || value.isEmpty) {
+                                      return 'Please enter your full name';
+                                    }
+                                    return null;
+                                  },
+                                ),
+                                SizedBox(height: 16.h),
 
-                      // Email Field
-                      AppTextField(
-                        controller: _emailController,
-                        label: 'Email',
-                        hintText: 'jason.woodwork@gmail.com',
-                        keyboardType: TextInputType.emailAddress,
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Please enter your email';
-                          }
-                          if (!value.contains('@')) {
-                            return 'Please enter a valid email';
-                          }
-                          return null;
-                        },
-                      ),
-                      SizedBox(height: 16.h),
+                                // Email Field
+                                AppTextField(
+                                  controller: _emailController,
+                                  label: 'Email',
+                                  hintText: 'jason.woodwork@gmail.com',
+                                  keyboardType: TextInputType.emailAddress,
+                                  validator: (value) {
+                                    if (value == null || value.isEmpty) {
+                                      return 'Please enter your email';
+                                    }
+                                    if (!value.contains('@')) {
+                                      return 'Please enter a valid email';
+                                    }
+                                    return null;
+                                  },
+                                ),
+                                SizedBox(height: 16.h),
 
-                      // Phone Number Field
-                      AppTextField(
-                        controller: _phoneController,
-                        label: 'Phone Number',
-                        hintText: '0801 234 5678',
-                        keyboardType: TextInputType.phone,
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Please enter your phone number';
-                          }
-                          return null;
-                        },
-                      ),
-                      SizedBox(height: 32.h),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-
-            // Continue Button (Fixed at bottom)
-            Padding(
-              padding: EdgeInsets.all(20.w),
-              child: Column(
-                children: [
-                  PrimaryButton(
-                    label: _isLoading ? 'Loading...' : 'Continue',
-                    onPressed: _isLoading ? () {} : _handleContinue,
-                  ),
-                  SizedBox(height: 16.h),
-
-                  // Login Link
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      BodyText(
-                        'Already have an account? ',
-                        size: BodySize.medium,
-                        color: AppColors.textSecondary,
-                      ),
-                      GestureDetector(
-                        onTap: () => context.push(AppRoutes.login),
-                        child: BodyText(
-                          'Login',
-                          size: BodySize.medium,
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w600,
+                                // Phone Number Field
+                                AppTextField(
+                                  controller: _phoneController,
+                                  label: 'Phone Number',
+                                  hintText: '0801 234 5678',
+                                  keyboardType: TextInputType.phone,
+                                  validator: (value) {
+                                    if (value == null || value.isEmpty) {
+                                      return 'Please enter your phone number';
+                                    }
+                                    return null;
+                                  },
+                                ),
+                                SizedBox(height: 32.h),
+                              ],
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
+                        const Spacer(),
+                        Padding(
+                          padding: EdgeInsets.all(20.w),
+                          child: Column(
+                            children: [
+                              PrimaryButton(
+                                label: _isLoading ? 'Loading...' : 'Continue',
+                                onPressed: _isLoading ? () {} : _handleContinue,
+                              ),
+                              SizedBox(height: 16.h),
+
+                              // Login Link
+                              Wrap(
+                                alignment: WrapAlignment.center,
+                                children: [
+                                  BodyText(
+                                    'Already have an account? ',
+                                    size: BodySize.medium,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                  GestureDetector(
+                                    onTap: () => context.push(AppRoutes.login),
+                                    child: BodyText(
+                                      'Login',
+                                      size: BodySize.medium,
+                                      color: AppColors.primary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
