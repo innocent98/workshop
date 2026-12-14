@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/auth_provider.dart';
+import '../providers/registration_provider.dart';
 import '../services/token_storage_service.dart';
 import '../models/user.dart';
 import '../../features/splash/presentation/pages/splash_page.dart';
@@ -574,6 +575,12 @@ final routerProvider = Provider<GoRouter>((ref) {
                 ? 'artisan'
                 : 'client';
             return '${AppRoutes.serviceSelection}?user_type=$userType';
+          }
+          // A Google account is signed in before it finishes sign-up, so the
+          // last step stays open while that account's draft exists.
+          if (currentPath == AppRoutes.profilePicture &&
+              ref.read(registrationProvider).value?.userId == user.id) {
+            return null;
           }
           return user.role == UserRole.artisan
               ? AppRoutes.artisanHome

@@ -17,6 +17,9 @@ import '../../../../core/utils/image_compressor.dart';
 import '../../domain/models/registration_data.dart';
 import '../../../onboarding/presentation/pages/user_type_selection_page.dart';
 
+/// Part of the backend's reply to a sign-up step on a finished account.
+const _stepGoneMessage = 'registration step is no longer available';
+
 class ProfilePicturePage extends ConsumerStatefulWidget {
   final UserType userType;
 
@@ -209,14 +212,13 @@ class _ProfilePicturePageState extends ConsumerState<ProfilePicturePage> {
           .read(registrationProvider.notifier)
           .completeProfile(bio: _bioController.text.trim(), imageFile: image);
     } on ApiException catch (e) {
-      if (e.statusCode != 400 || !canSignIn) rethrow;
-      // An earlier attempt may have completed sign-up even though its reply or
-      // the sign-in after it was lost. Signing in settles that.
-      try {
-        await signIn();
-      } catch (_) {
-        throw e;
-      }
+      final alreadyDone =
+          e.statusCode == 400 && e.message.contains(_stepGoneMessage);
+      if (!alreadyDone || !canSignIn) rethrow;
+      // An earlier attempt completed sign-up even though its reply or the
+      // sign-in after it was lost. Signing in settles that, and if it fails
+      // (login limit, no network) its error is the one the user can act on.
+      await signIn();
       return;
     }
 
