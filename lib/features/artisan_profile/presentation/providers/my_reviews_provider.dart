@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/providers/auth_provider.dart';
 import '../../domain/models/reviews_data.dart';
 import 'artisan_public_profile_providers.dart';
 import 'report_review_provider.dart';
@@ -14,11 +17,23 @@ class MyReviewsNotifier extends AsyncNotifier<ReviewsData> {
   int _page = 1;
   bool _loadingMore = false;
 
+  /// Bumped on every reload, so a late page from before it is dropped.
+  int _generation = 0;
+
   @override
   Future<ReviewsData> build() async {
     _page = 1;
+    _generation++;
+    _loadingMore = false;
     final userId = ref.watch(currentUserIdProvider);
-    if (userId == null) return ReviewsData.empty();
+    if (userId == null) {
+      // On a cold start from a push sign-in is still loading. Stay loading:
+      // the id arriving rebuilds this.
+      final signingIn = ref.watch(authProvider.select((a) => a.isLoading));
+      return signingIn
+          ? Completer<ReviewsData>().future
+          : Future.value(ReviewsData.empty());
+    }
     return ref
         .watch(artisanPublicProfileRepositoryProvider)
         .getArtisanReviews(userId);
@@ -30,11 +45,12 @@ class MyReviewsNotifier extends AsyncNotifier<ReviewsData> {
     final userId = ref.read(currentUserIdProvider);
     if (current == null || userId == null || _loadingMore) return true;
     _loadingMore = true;
+    final generation = _generation;
     try {
       final next = await ref
           .read(artisanPublicProfileRepositoryProvider)
           .getArtisanReviews(userId, page: _page + 1);
-      if (!ref.mounted) return true;
+      if (!ref.mounted || generation != _generation) return true;
       _page += 1;
       // A review posted since the last page shifts older ones onto this one.
       final seen = {for (final review in current.reviews) review.id};
@@ -50,9 +66,9 @@ class MyReviewsNotifier extends AsyncNotifier<ReviewsData> {
       );
       return true;
     } catch (_) {
-      return false;
+      return generation != _generation;
     } finally {
-      _loadingMore = false;
+      if (generation == _generation) _loadingMore = false;
     }
   }
 }

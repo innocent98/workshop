@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workchop/core/network/dio_client.dart';
+import 'package:workchop/core/routes/app_router.dart';
 import 'package:workchop/features/bookings/data/datasources/artisan_bookings_remote_datasource.dart';
 import 'package:workchop/features/bookings/data/datasources/review_remote_datasource.dart';
 import 'package:workchop/features/bookings/data/repositories/artisan_bookings_repository_impl.dart';
@@ -36,8 +38,9 @@ Map<String, dynamic> _list(Map<String, dynamic> booking) => {
 Future<List<RequestOptions>> _pump(
   WidgetTester tester,
   Widget page,
-  FakeHandler handler,
-) async {
+  FakeHandler handler, {
+  GoRouter? router,
+}) async {
   GoogleFonts.config.allowRuntimeFetching = false;
   SharedPreferences.setMockInitialValues({});
   tester.view.physicalSize = const Size(1125, 2436);
@@ -63,7 +66,9 @@ Future<List<RequestOptions>> _pump(
       ],
       child: ScreenUtilInit(
         designSize: const Size(375, 812),
-        builder: (_, _) => MaterialApp(home: page),
+        builder: (_, _) => router == null
+            ? MaterialApp(home: page)
+            : MaterialApp.router(routerConfig: router),
       ),
     ),
   );
@@ -182,6 +187,31 @@ void main() {
 
       expect(_reviewPosts(requests), hasLength(1));
       expect(find.text("You've rated this job"), findsOneWidget);
+    });
+
+    testWidgets('a push for another job prompts for that job', (tester) async {
+      final router = GoRouter(
+        initialLocation: '${AppRoutes.rateBooking}?booking_id=42',
+        routes: [rateBookingRoute],
+      );
+      await _pump(
+        tester,
+        const SizedBox.shrink(),
+        (o) async => jsonResponse(_job()),
+        router: router,
+      );
+      await tester.tap(
+        find.descendant(
+          of: find.byType(ReviewDialog),
+          matching: find.text('Not now'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      router.go('${AppRoutes.rateBooking}?booking_id=43');
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ReviewDialog), findsOneWidget);
     });
 
     testWidgets('can be dismissed and does not reopen by itself', (

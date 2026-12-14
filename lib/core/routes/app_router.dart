@@ -78,6 +78,22 @@ class AppRoutes {
       '/auth/forgot-password/new-password';
 }
 
+/// Where a review request lands; a booking id it cannot read goes home.
+final rateBookingRoute = GoRoute(
+  path: AppRoutes.rateBooking,
+  name: 'rateBooking',
+  redirect: (context, state) =>
+      int.tryParse(state.uri.queryParameters['booking_id'] ?? '') == null
+      ? AppRoutes.clientHome
+      : null,
+  builder: (context, state) {
+    final bookingId = int.parse(state.uri.queryParameters['booking_id']!);
+    // The query is not part of the page key: without this, a push for another
+    // job would inherit the first job's prompt state.
+    return RateBookingPage(key: ValueKey(bookingId), bookingId: bookingId);
+  },
+);
+
 /// Router configuration provider
 /// This provides the GoRouter instance that will be used throughout the app
 final routerProvider = Provider<GoRouter>((ref) {
@@ -380,17 +396,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
 
-      GoRoute(
-        path: AppRoutes.rateBooking,
-        name: 'rateBooking',
-        redirect: (context, state) =>
-            int.tryParse(state.uri.queryParameters['booking_id'] ?? '') == null
-            ? AppRoutes.clientHome
-            : null,
-        builder: (context, state) => RateBookingPage(
-          bookingId: int.parse(state.uri.queryParameters['booking_id']!),
-        ),
-      ),
+      rateBookingRoute,
 
       GoRoute(
         path: AppRoutes.myReviews,
