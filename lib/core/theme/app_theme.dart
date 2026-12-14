@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_colors.dart';
 import '../constants/app_sizes.dart';
+import 'system_ui.dart';
 
 class AppTheme {
   AppTheme._();
@@ -82,6 +83,7 @@ class AppTheme {
         foregroundColor: AppColors.textPrimary,
         elevation: 0,
         centerTitle: true,
+        systemOverlayStyle: AppSystemUi.onLight,
         titleTextStyle: GoogleFonts.bricolageGrotesque(
           fontSize: AppSizes.h4,
           fontWeight: FontWeight.w600,
