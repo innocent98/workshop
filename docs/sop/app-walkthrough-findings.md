@@ -25,15 +25,17 @@
 - `flutter analyze`: no issues. Touched-area tests run locally; CI runs the full suite.
 - New tests: `test/core/config/ios_url_scheme_test.dart`, `test/core/widgets/otp_code_field_test.dart`, `test/features/artisan_home/ongoing_job_card_test.dart`, `test/features/auth/{complete_registration,google_sign_in_error,personal_information_keyboard}_test.dart`, `test/core/routes/google_sign_up_routing_test.dart`, `test/features/bookings/{job_date_timezone,no_budget}_test.dart`, four cases in `test/features/verification/verify_identity_page_test.dart`.
 
-**Simulator (iPhone 17 Pro, staging):**
+**Simulator (staging):** first checks on an iPhone 17 Pro by the author; the signed-in checks on an iPhone 17 at `95a56e4`.
 
 | Item | Result |
 | --- | --- |
 | A1 Google prompt opens, no crash | Verified up to the iOS "wants to use google.com" prompt, then cancelled. No Google sign-in was done. |
-| A7 OTP fast input | Verified on the forgot-password code screen (not submitted). |
-| A7 phone field | Reproduced before the fix. After it, the field stays above the keyboard and Continue is reached by scrolling. |
-| A2 | Not verified live: the sign-up email code cannot be read. Tests only, Google sign-up included. |
-| A3, A4, A5, A6, A7 Earnings and services sheet | Not verified live: they need a signed-in staging account. Tests cover A3-A6; Earnings and the sheet have no test. |
+| A2 sign-up without a photo (email client) | Verified: account marked complete, "About" saved, no photo. Google sign-up is covered by tests only. |
+| A3 stuck identity check | Verified: "Start again" asks first and reopens Dojah; with the camera refused it says the attempt was not used. No ID was submitted. |
+| A4 no-budget booking | Verified: "No budget given", and Accept opens price negotiation (nothing sent). |
+| A5 local dates | Verified on the client's bookings and the artisan's requests. |
+| A6 job labels | "Accepted / Awaiting payment" verified. The paid and in-progress labels need a payment: tests only. |
+| A7 OTP, phone field, Earnings title, services sheet | Verified. |
 
 ## Operate / roll back
 Revert the PR. No migrations, no new dependencies. A new native build is needed for the Info.plist change (hot restart does not pick it up).
@@ -44,3 +46,4 @@ Revert the PR. No migrations, no new dependencies. A new native build is needed 
 - Review dates (`review_item_widget.dart`) and the notification date fallback (`notifications_page.dart`) still show UTC.
 - Google sign-in end to end needs a Firebase service account on staging.
 - The backend may accept an agreed amount of 0 on a 0-0 booking; the app no longer offers it.
+- The sign-up password field's hint text looks like a real password.
