@@ -4,6 +4,8 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../artisan_profile/domain/models/artisan_profile.dart';
 import '../../../services/presentation/providers/services_provider.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/providers/auth_provider.dart';
+import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/text/text_widgets.dart';
 import '../../../../core/widgets/cards/service_card.dart';
 import '../providers/profile_actions_provider.dart';
@@ -46,7 +48,11 @@ class _ArtisanProfileEditPageState
   void initState() {
     super.initState();
     _fullNameController = TextEditingController(text: widget.profile.fullName);
-    _phoneController = TextEditingController(text: widget.phoneNumber ?? '');
+    _phoneController = TextEditingController(
+      text: Validators.isPlaceholderPhone(widget.phoneNumber)
+          ? ''
+          : widget.phoneNumber ?? '',
+    );
     _bioController = TextEditingController(text: widget.profile.bio ?? '');
     _locationController = TextEditingController(
       text: widget.profile.location ?? '',
@@ -132,8 +138,16 @@ class _ArtisanProfileEditPageState
     final fullName = _fullNameController.text.trim();
     final phone = _phoneController.text.trim();
 
-    if (fullName.isEmpty) {
-      _showMessage('Full name is required');
+    final identityError =
+        Validators.fullName(fullName) ??
+        Validators.editablePhone(
+          phone,
+          hasNumber:
+              widget.phoneNumber != null &&
+              !Validators.isPlaceholderPhone(widget.phoneNumber),
+        );
+    if (identityError != null) {
+      _showMessage(identityError);
       return;
     }
 
@@ -158,9 +172,7 @@ class _ArtisanProfileEditPageState
           .updateArtisanProfile(
             fullName: fullName,
             phoneNumber: phone.isEmpty ? null : phone,
-            bio: _bioController.text.trim().isEmpty
-                ? null
-                : _bioController.text.trim(),
+            bio: _bioController.text.trim(),
             locationAddress: _locationController.text.trim().isEmpty
                 ? null
                 : _locationController.text.trim(),
@@ -172,6 +184,18 @@ class _ArtisanProfileEditPageState
             hourlyRateMax: maxRate,
             serviceRadiusKm: radius,
           );
+      final user = ref.read(authProvider).value;
+      if (user != null) {
+        await ref
+            .read(authProvider.notifier)
+            .updateUser(
+              user.copyWith(
+                fullName: fullName,
+                phoneNumber: phone.isEmpty ? null : phone,
+                bio: _bioController.text.trim(),
+              ),
+            );
+      }
       await ref
           .read(profileRemoteDataSourceProvider)
           .updateMyArtisanServices(_selectedServiceIds.toList());

@@ -18,6 +18,8 @@ enum AvailabilityStatus {
 class ArtisanProfile {
   final String id;
   final String fullName;
+  final String? email;
+  final String? phoneNumber;
   final String? profilePictureUrl;
   final AvailabilityStatus availabilityStatus;
   final int totalJobsCompleted;
@@ -38,6 +40,8 @@ class ArtisanProfile {
   const ArtisanProfile({
     required this.id,
     required this.fullName,
+    this.email,
+    this.phoneNumber,
     this.profilePictureUrl,
     required this.availabilityStatus,
     required this.totalJobsCompleted,
@@ -62,6 +66,8 @@ class ArtisanProfile {
   ArtisanProfile copyWith({
     String? id,
     String? fullName,
+    String? email,
+    String? phoneNumber,
     String? profilePictureUrl,
     AvailabilityStatus? availabilityStatus,
     int? totalJobsCompleted,
@@ -80,6 +86,8 @@ class ArtisanProfile {
     return ArtisanProfile(
       id: id ?? this.id,
       fullName: fullName ?? this.fullName,
+      email: email ?? this.email,
+      phoneNumber: phoneNumber ?? this.phoneNumber,
       profilePictureUrl: profilePictureUrl ?? this.profilePictureUrl,
       availabilityStatus: availabilityStatus ?? this.availabilityStatus,
       totalJobsCompleted: totalJobsCompleted ?? this.totalJobsCompleted,

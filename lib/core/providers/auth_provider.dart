@@ -203,14 +203,13 @@ class AuthNotifier extends AsyncNotifier<User?> {
     }
   }
 
-  /// Update user data
-  Future<void> updateUser(User user) async {
-    state = const AsyncValue.loading();
-    state = await AsyncValue.guard(() async {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_userKey, jsonEncode(user.toJson()));
-      return user;
-    });
+  /// Stores the signed-in user after an account edit, with the replacement
+  /// [token] when the backend issued one (it revokes the old one).
+  Future<void> updateUser(User user, {String? token}) async {
+    if (token != null) await _tokenStorage.saveToken(token);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_userKey, jsonEncode(user.toJson()));
+    if (ref.mounted) state = AsyncValue.data(user);
   }
 
   /// Check if user is logged in

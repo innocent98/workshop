@@ -9,6 +9,7 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/models/user.dart';
 import '../../../../core/providers/auth_provider.dart';
 import '../../../../core/routes/app_router.dart';
+import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/common/avatar_placeholder.dart';
 import '../../../../core/widgets/text/text_widgets.dart';
 import '../../../artisan_profile/domain/models/artisan_profile.dart';
@@ -16,10 +17,12 @@ import '../../../artisan_profile/domain/models/wallet_balance.dart';
 import '../../../artisan_profile/presentation/providers/artisan_profile_provider.dart';
 import '../../../artisan_profile/presentation/providers/artisan_wallet_provider.dart';
 import '../../../client_profile/domain/models/client_profile.dart';
+import '../../../client_profile/presentation/pages/client_profile_edit_page.dart';
 import '../../../client_profile/presentation/providers/client_profile_provider.dart';
 import '../../../verification/presentation/widgets/verification_status_tile.dart';
 import 'artisan_portfolio_management_page.dart';
 import 'artisan_profile_edit_page.dart';
+import 'change_email_page.dart';
 import '../providers/profile_actions_provider.dart';
 import '../widgets/delete_account_dialog.dart';
 import '../../../../core/network/dio_error_mapper.dart';
@@ -163,6 +166,34 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     }
   }
 
+  Future<void> _openClientEditProfile(ClientProfile profile) async {
+    final updated = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ClientProfileEditPage(profile: profile),
+      ),
+    );
+
+    if (updated == true && mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Profile updated')));
+    }
+  }
+
+  Future<void> _openChangeEmail(String currentEmail) async {
+    final outcome = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => ChangeEmailPage(currentEmail: currentEmail),
+      ),
+    );
+
+    if (outcome != null && mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(outcome)));
+    }
+  }
+
   Future<void> _openVerification() async {
     await context.push(AppRoutes.verifyIdentity);
     if (mounted) ref.invalidate(artisanProfileProvider);
@@ -209,20 +240,20 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         data: (wallet) => _buildArtisanContent(
           profile,
           wallet,
-          authAsync.value?.email,
-          authAsync.value?.phoneNumber,
+          profile.email ?? authAsync.value?.email,
+          profile.phoneNumber ?? authAsync.value?.phoneNumber,
         ),
         loading: () => _buildArtisanContent(
           profile,
           null,
-          authAsync.value?.email,
-          authAsync.value?.phoneNumber,
+          profile.email ?? authAsync.value?.email,
+          profile.phoneNumber ?? authAsync.value?.phoneNumber,
         ),
         error: (error, stack) => _buildArtisanContent(
           profile,
           null,
-          authAsync.value?.email,
-          authAsync.value?.phoneNumber,
+          profile.email ?? authAsync.value?.email,
+          profile.phoneNumber ?? authAsync.value?.phoneNumber,
         ),
       ),
       loading: () => _buildLoadingSkeleton(),
@@ -273,8 +304,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             _buildSections(
               artisanProfile: profile,
               bio: profile.bio,
-              email: email ?? 'Not available',
-              phoneNumber: phoneNumber ?? 'Not available',
+              email: email,
+              phoneNumber: phoneNumber,
               isArtisan: true,
             ),
           ],
@@ -301,6 +332,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             _buildClientStats(profile),
             SizedBox(height: 32.h),
             _buildSections(
+              clientProfile: profile,
               bio: profile.bio,
               email: profile.email,
               phoneNumber: profile.phoneNumber,
@@ -472,8 +504,9 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
   Widget _buildSections({
     ArtisanProfile? artisanProfile,
+    ClientProfile? clientProfile,
     String? bio,
-    required String email,
+    String? email,
     String? phoneNumber,
     required bool isArtisan,
   }) {
@@ -493,6 +526,11 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
               phoneNumber: phoneNumber,
             ),
           ),
+        if (clientProfile != null)
+          _buildMenuItem(
+            'Edit Profile',
+            onTap: () => _openClientEditProfile(clientProfile),
+          ),
         if (isArtisan)
           _buildMenuItem('Manage Portfolio', onTap: _openPortfolioManager),
         _buildMenuItem(
@@ -505,15 +543,18 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         if (phoneNumber != null)
           _buildMenuItem(
             'Phone Number',
-            subtitle: phoneNumber,
+            subtitle: Validators.isPlaceholderPhone(phoneNumber)
+                ? 'Not added yet'
+                : phoneNumber,
             showArrow: false,
             isClickable: false,
           ),
         _buildMenuItem(
           'Email',
-          subtitle: email,
-          showArrow: false,
-          isClickable: false,
+          subtitle: email ?? 'Not available',
+          showArrow: email != null,
+          isClickable: email != null,
+          onTap: email == null ? null : () => _openChangeEmail(email),
         ),
         // TODO: Re-enable when saved bank-account architecture is implemented.
         // if (isArtisan) ...[

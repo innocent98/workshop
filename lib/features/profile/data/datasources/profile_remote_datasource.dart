@@ -5,11 +5,58 @@ import 'package:http_parser/http_parser.dart';
 
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/network/dio_client.dart';
+import '../../../../core/network/dio_error_mapper.dart' as core;
 import '../../../artisan_profile/domain/models/portfolio_item.dart';
 import '../../../services/domain/models/service.dart';
 
+typedef EmailChangeResult = ({
+  String token,
+  String email,
+  bool googleSignInRemoved,
+});
+
 class ProfileRemoteDataSource {
-  final Dio _dio = DioClient().dio;
+  ProfileRemoteDataSource({Dio? dio}) : _dio = dio ?? DioClient().dio;
+
+  final Dio _dio;
+
+  /// Sends a code to [newEmail]. The account keeps its address until
+  /// [confirmEmailChange] succeeds.
+  Future<void> requestEmailChange({
+    required String newEmail,
+    String? password,
+    String? googleToken,
+  }) async {
+    try {
+      await _dio.post(
+        '/auth/me/email/change-request',
+        data: {
+          'new_email': newEmail,
+          'password': ?password,
+          'google_token': ?googleToken,
+        },
+      );
+    } on DioException catch (e) {
+      throw core.mapDioError(e);
+    }
+  }
+
+  Future<EmailChangeResult> confirmEmailChange(String code) async {
+    try {
+      final response = await _dio.post(
+        '/auth/me/email/change-confirm',
+        data: {'code': code},
+      );
+      final data = response.data as Map<String, dynamic>;
+      return (
+        token: data['token'] as String,
+        email: (data['user'] as Map<String, dynamic>)['email'] as String,
+        googleSignInRemoved: data['google_sign_in_removed'] == true,
+      );
+    } on DioException catch (e) {
+      throw core.mapDioError(e);
+    }
+  }
 
   Future<String> updateProfilePicture(File imageFile) async {
     try {
