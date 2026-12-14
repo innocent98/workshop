@@ -161,17 +161,14 @@ class _ProfilePicturePageState extends ConsumerState<ProfilePicturePage> {
 
       ref.read(registrationProvider.notifier).clearRegistration();
 
-      final isClient = widget.userType == UserType.client;
-      final homePath = widget.userType == UserType.artisan
-          ? AppRoutes.artisanHome
-          : AppRoutes.clientHome;
       if (!mounted) return;
+      if (widget.userType == UserType.artisan) {
+        context.go(AppRoutes.verificationOffer);
+        return;
+      }
       context.go(
         AppRoutes.locationGate,
-        extra: {
-          'scope': isClient ? 'client' : 'artisan',
-          'nextRoute': homePath,
-        },
+        extra: {'scope': 'client', 'nextRoute': AppRoutes.clientHome},
       );
     } catch (e) {
       if (mounted) {
