@@ -30,7 +30,7 @@
 | --- | --- |
 | A1 Google prompt opens, no crash | Verified up to the iOS "wants to use google.com" prompt, then cancelled. No Google sign-in was done. |
 | A7 OTP fast input | Verified on the forgot-password code screen (not submitted). |
-| A7 phone field | Reproduced before the fix. |
+| A7 phone field | Reproduced before the fix. After it, the field stays above the keyboard and Continue is reached by scrolling. |
 | A2 | Not verified live: the sign-up email code cannot be read. Tests only. |
 | A3, A4, A5, A6, A7 Earnings and services sheet | Not verified live: they need a signed-in staging account. Tests cover A3-A6; Earnings and the sheet have no test. |
 
