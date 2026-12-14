@@ -1,17 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/support_contact.dart';
-import '../../../../core/utils/phone_launcher.dart';
+import '../../../../core/widgets/buttons/primary_button.dart';
 import '../../../../core/widgets/text/text_widgets.dart';
 import '../../data/mock_support_data.dart';
 import '../../domain/models/faq.dart';
 import '../widgets/support_category_card.dart';
 import '../widgets/faq_item.dart';
 
+/// Opens a link outside the app; false when nothing on the device can.
+typedef LinkOpener = Future<bool> Function(Uri uri);
+
+Future<bool> _openExternally(Uri uri) =>
+    launchUrl(uri, mode: LaunchMode.externalApplication);
+
 class SupportPage extends StatefulWidget {
-  const SupportPage({super.key});
+  final LinkOpener openLink;
+
+  const SupportPage({super.key, this.openLink = _openExternally});
 
   @override
   State<SupportPage> createState() => _SupportPageState();
@@ -54,6 +63,10 @@ class _SupportPageState extends State<SupportPage> {
 
                 // FAQs
                 _buildFAQsSection(),
+
+                SizedBox(height: 24.h),
+
+                _buildContactSection(),
 
                 SizedBox(height: 24.h),
               ],
@@ -118,27 +131,7 @@ class _SupportPageState extends State<SupportPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Section header
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            HeaderText('FAQs', size: HeaderSize.h4),
-            GestureDetector(
-              onTap: () {
-                _openWhatsAppSupport(
-                  message:
-                      'Hi Workchop Support, I need help with ${_selectedFAQCategory.name} questions.',
-                );
-              },
-              child: BodyText(
-                'See all',
-                size: BodySize.small,
-                color: AppColors.primary,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
+        HeaderText('FAQs', size: HeaderSize.h4),
 
         SizedBox(height: 12.h),
 
@@ -191,24 +184,50 @@ class _SupportPageState extends State<SupportPage> {
                   ),
                 )
               else
-                ...faqs
-                    .take(3)
-                    .map(
-                      (faq) => Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 16.w),
-                        child: FAQItem(
-                          faq: faq,
-                          onTap: () {
-                            _openWhatsAppSupport(
-                              message:
-                                  'Hi Workchop Support, I need help with this FAQ: ${faq.question}',
-                            );
-                          },
-                        ),
-                      ),
-                    ),
+                ...faqs.map(
+                  (faq) => Padding(
+                    // Keyed so an open answer does not carry over to another tab.
+                    key: ValueKey(faq.id),
+                    padding: EdgeInsets.symmetric(horizontal: 16.w),
+                    child: FAQItem(faq: faq),
+                  ),
+                ),
             ],
           ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildContactSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        HeaderText('Talk to Support', size: HeaderSize.h4),
+        SizedBox(height: 4.h),
+        BodyText(
+          'Still stuck? Chat with us on WhatsApp or email '
+          '${SupportContact.email}.',
+          size: BodySize.small,
+          color: AppColors.textSecondary,
+        ),
+        SizedBox(height: 12.h),
+        PrimaryButton(
+          label: 'Chat on WhatsApp',
+          icon: Icons.chat_bubble_outline,
+          onPressed: () => _openWhatsAppSupport(
+            message: 'Hi Workchop Support, I need help.',
+          ),
+        ),
+        SizedBox(height: 10.h),
+        OutlinedButton.icon(
+          onPressed: _openEmailSupport,
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppColors.primary,
+            minimumSize: const Size.fromHeight(48),
+          ),
+          icon: const Icon(Icons.mail_outline),
+          label: const Text('Email us'),
         ),
       ],
     );
@@ -241,20 +260,52 @@ class _SupportPageState extends State<SupportPage> {
     );
   }
 
+  Future<bool> _open(Uri uri) async {
+    try {
+      return await widget.openLink(uri);
+    } catch (e) {
+      debugPrint('Could not open a ${uri.scheme} link: $e');
+      return false;
+    }
+  }
+
   Future<void> _openWhatsAppSupport({required String message}) async {
     final encoded = Uri.encodeComponent(message);
     final whatsappUri = Uri.parse(
       'https://wa.me/${SupportContact.whatsappNumber}?text=$encoded',
     );
+    if (await _open(whatsappUri)) return;
+    if (await _open(Uri(scheme: 'tel', path: SupportContact.phone))) return;
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          "We couldn't open WhatsApp. Call us on "
+          '${SupportContact.phoneDisplay}',
+        ),
+      ),
+    );
+  }
 
-    try {
-      if (await canLaunchUrl(whatsappUri)) {
-        await launchUrl(whatsappUri, mode: LaunchMode.externalApplication);
-        return;
-      }
-    } catch (_) {}
-
-    final openedDialer = await launchPhoneDialer(SupportContact.phone);
-    if (!openedDialer || !mounted) return;
+  Future<void> _openEmailSupport() async {
+    final emailUri = Uri(
+      scheme: 'mailto',
+      path: SupportContact.email,
+      query: 'subject=${Uri.encodeComponent('Workchop support')}',
+    );
+    if (await _open(emailUri) || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text(
+          "We couldn't open an email app. Write to ${SupportContact.email}",
+        ),
+        action: SnackBarAction(
+          label: 'Copy',
+          onPressed: () => Clipboard.setData(
+            const ClipboardData(text: SupportContact.email),
+          ),
+        ),
+      ),
+    );
   }
 }

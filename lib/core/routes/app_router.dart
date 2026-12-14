@@ -14,6 +14,7 @@ import '../../features/auth/presentation/pages/password_page.dart';
 import '../../features/auth/presentation/pages/phone_verification_page.dart';
 import '../../features/auth/presentation/pages/service_selection_page.dart';
 import '../../features/auth/presentation/pages/profile_picture_page.dart';
+import '../../features/verification/presentation/pages/verification_offer_page.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/auth/presentation/pages/forgot_password_email_page.dart';
 import '../../features/auth/presentation/pages/forgot_password_otp_page.dart';
@@ -62,6 +63,7 @@ class AppRoutes {
   static const String phoneVerification = '/auth/phone-verification';
   static const String serviceSelection = '/auth/service-selection';
   static const String profilePicture = '/auth/profile-picture';
+  static const String verificationOffer = '/auth/verify-identity-offer';
 
   // Forgot Password routes
   static const String forgotPasswordEmail = '/auth/forgot-password/email';
@@ -479,6 +481,12 @@ final routerProvider = Provider<GoRouter>((ref) {
                 },
           );
         },
+      ),
+
+      GoRoute(
+        path: AppRoutes.verificationOffer,
+        name: 'verificationOffer',
+        builder: (context, state) => const VerificationOfferPage(),
       ),
 
       // Forgot Password Routes

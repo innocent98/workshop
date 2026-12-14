@@ -52,6 +52,7 @@ Future<List<RequestOptions>> _pumpAndSubmit(
   required Future<ResponseBody> Function(RequestOptions) backend,
   String about = '',
   Map<String, Object> draft = _draft,
+  UserType userType = UserType.client,
 }) async {
   GoogleFonts.config.allowRuntimeFetching = false;
   FlutterSecureStorage.setMockInitialValues({
@@ -82,7 +83,11 @@ Future<List<RequestOptions>> _pumpAndSubmit(
     routes: [
       GoRoute(
         path: '/',
-        builder: (_, _) => const ProfilePicturePage(userType: UserType.client),
+        builder: (_, _) => ProfilePicturePage(userType: userType),
+      ),
+      GoRoute(
+        path: AppRoutes.verificationOffer,
+        builder: (_, _) => const Scaffold(body: Text('verification offer')),
       ),
       GoRoute(
         path: AppRoutes.locationGate,
@@ -226,5 +231,21 @@ void main() {
       await const FlutterSecureStorage().read(key: 'registration_draft'),
       isNull,
     );
+  });
+
+  testWidgets('an artisan is offered identity verification next', (
+    tester,
+  ) async {
+    await _pumpAndSubmit(
+      tester,
+      userType: UserType.artisan,
+      draft: {..._draft, 'userType': 'artisan'},
+      backend: (o) async => o.path == '/auth/login'
+          ? _loginOk()
+          : jsonResponse({'message': 'Registration completed successfully'}),
+    );
+
+    expect(find.text('verification offer'), findsOneWidget);
+    expect(find.text('location gate'), findsNothing);
   });
 }

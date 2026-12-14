@@ -8,6 +8,7 @@ import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/system_ui.dart';
 import 'core/routes/app_router.dart';
 import 'core/network/dio_client.dart';
 import 'core/services/push_notification_service.dart';
@@ -119,6 +120,7 @@ class _MyAppState extends ConsumerState<MyApp> {
           title: 'Workchop',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.lightTheme,
+          builder: AppSystemUi.wrap,
           routerConfig: router,
         );
       },

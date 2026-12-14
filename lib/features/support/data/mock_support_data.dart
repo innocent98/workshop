@@ -94,70 +94,91 @@ class MockSupportData {
       id: '1',
       question: 'Why is my booking still pending?',
       answer:
-          'Pending means the artisan has not accepted or rejected yet. Once accepted, the next step is payment from the client.',
+          'Pending means the artisan has not accepted or rejected it yet. They '
+          'may also send you a price offer to respond to. Once they accept, '
+          'the next step is payment.',
       category: FAQCategory.bookings,
     ),
     FAQ(
       id: '2',
       question: 'Can I cancel a booking?',
       answer:
-          'Yes. Cancellation requires a reason. Paid or progressed bookings may be restricted and should be handled through support.',
+          'Yes, while it is pending or accepted and you have not paid. Tap '
+          'Cancel on the booking and give a reason. After you pay, you cannot '
+          'cancel in the app, so contact support.',
       category: FAQCategory.bookings,
     ),
     FAQ(
       id: '3',
       question: 'Can I update a booking request?',
       answer:
-          'Only pending booking requests can be updated. Accepted requests should be cancelled and rebooked.',
+          'Only while it is pending with no price offer waiting. Tap Update '
+          'Request: the app sends a new request and cancels the old one. Once '
+          'accepted, cancel it and book again.',
       category: FAQCategory.bookings,
     ),
     FAQ(
       id: '4',
       question: 'When does the client pay?',
       answer:
-          'Client payment is made after the artisan accepts the booking. The booking then moves to Paid and the artisan can start work.',
+          'After the artisan accepts the booking, the client taps Pay now. The '
+          'booking then moves to Paid and the artisan can start work.',
       category: FAQCategory.payments,
     ),
     FAQ(
       id: '5',
       question: 'When can an artisan request payout?',
       answer:
-          'Payout is allowed for successful payments tied to completed bookings that are client-confirmed or past the dispute window.',
+          'Once a job is completed and either the client has confirmed it or 24 '
+          'hours have passed without a dispute. The minimum payout is ₦5,000.',
       category: FAQCategory.payments,
     ),
     FAQ(
       id: '10',
       question: 'Why is Available for Payout lower than total earnings?',
       answer:
-          'Total Earnings includes both withdrawn and pending amounts. Available for Payout only includes eligible funds that can be withdrawn now.',
+          'Total Earnings (All) adds what you have already withdrawn to what '
+          'you can withdraw now. Available for Payout is only what you can '
+          'withdraw now.',
       category: FAQCategory.payments,
     ),
     FAQ(
       id: '6',
       question: 'How do I complete a booking flow correctly?',
       answer:
-          'Flow is: client books, artisan accepts, client pays, artisan starts, artisan completes, client confirms completion.',
+          'The client books, the artisan accepts, the client pays, the artisan '
+          'starts the job, logs at least one progress update and marks it '
+          'complete, then the client confirms.',
       category: FAQCategory.appGuide,
     ),
     FAQ(
       id: '7',
       question: 'Why am I not getting notifications?',
       answer:
-          'Enable system notifications for Workchop on your device and make sure app permissions are granted.',
+          'Turn on notifications for Workchop in your phone settings. You can '
+          'also see your updates in the notifications screen, opened from the '
+          'home screen.',
       category: FAQCategory.appGuide,
     ),
     FAQ(
       id: '8',
       question: 'What if a job is completed but disputed?',
       answer:
-          'Disputed completions are blocked from payout release until the dispute is resolved.',
+          'A client can dispute within 24 hours of the job being marked '
+          'complete, if they have not confirmed it. The payment cannot be paid '
+          'out while support reviews it. Support then releases it to the '
+          'artisan or refunds the client.',
       category: FAQCategory.safety,
     ),
     FAQ(
       id: '9',
-      question: 'How is artisan verification handled currently?',
+      question: 'How does artisan verification work?',
       answer:
-          'At present, artisan verification is tied to current backend rules and may evolve as advanced verification is introduced.',
+          'Artisans can verify their identity with their NIN and a live selfie, '
+          'right after sign-up or later from their profile, to get a verified '
+          'badge. It is optional. The NIN and selfie go to our verification '
+          'partner, Dojah, and Workchop keeps at most the last 4 digits of the '
+          'NIN.',
       category: FAQCategory.safety,
     ),
   ];

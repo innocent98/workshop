@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:convert';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
@@ -75,18 +76,19 @@ class PushNotificationService {
   }
 
   void _handleNotificationOpen(RemoteMessage message) {
-    final route = _resolveRouteFromData(message.data);
+    final route = routeForData(message.data);
     if (route == null) return;
     _router?.go(route);
   }
 
   void _handleNotificationOpenFromData(Map<String, dynamic> data) {
-    final route = _resolveRouteFromData(data);
+    final route = routeForData(data);
     if (route == null) return;
     _router?.go(route);
   }
 
-  String? _resolveRouteFromData(Map<String, dynamic> data) {
+  @visibleForTesting
+  static String? routeForData(Map<String, dynamic> data) {
     final event = (data['event'] ?? '').toString();
     switch (event) {
       case 'booking_created':
@@ -100,6 +102,8 @@ class PushNotificationService {
       case 'booking_started':
       case 'booking_completed':
       case 'progress_logged':
+      case 'payment_confirmed':
+      case 'review_request':
         return '/client-home';
       default:
         return '/';

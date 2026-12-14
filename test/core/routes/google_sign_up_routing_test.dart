@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workchop/core/models/user.dart';
@@ -19,6 +20,7 @@ import 'package:workchop/features/auth/data/repositories/auth_repository_impl.da
 import 'package:workchop/features/auth/presentation/pages/profile_picture_page.dart';
 import 'package:workchop/features/main_navigation/presentation/pages/main_navigation_page.dart';
 import 'package:workchop/features/onboarding/presentation/pages/user_type_selection_page.dart';
+import 'package:workchop/features/verification/presentation/pages/verification_offer_page.dart';
 
 import '../../helpers/fake_http_adapter.dart';
 
@@ -116,6 +118,20 @@ void main() {
       expect(find.byType(ProfilePicturePage), findsOneWidget);
     });
   }
+
+  testWidgets('a new artisan can be shown the verification offer', (
+    tester,
+  ) async {
+    await _pushProfileStep(tester, userType: UserType.artisan);
+
+    final context = tester.element(find.byType(ProfilePicturePage));
+    GoRouter.of(context).go(AppRoutes.verificationOffer);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    expect(find.byType(VerificationOfferPage), findsOneWidget);
+  });
 
   testWidgets('a signed-in account with no sign-up draft is sent home', (
     tester,

@@ -39,6 +39,5 @@ device or simulator, and Google re-authentication was not exercised against Fire
 
 ## Operate / roll back
 
-Built on `feature/booking-flow-gaps`; merge after it. Deploy the backend first: the change-email
-screen needs the new endpoints. Rolling the app back
+Deploy the backend first: the change-email screen needs the new endpoints. Rolling the app back
 needs nothing on the backend.
