@@ -216,7 +216,6 @@ class AuthNotifier extends AsyncNotifier<User?> {
     final sessions = AuthSessionService.instance;
     final startedIn = session ?? sessions.session;
     // Asked right before each write, as a sign-out can start between them.
-    // Whatever was written before it started, it removes.
     // The counter decides. This notifier being rebuilt mid-request must not
     // cost the user their new token.
     bool ended() =>
@@ -225,7 +224,14 @@ class AuthNotifier extends AsyncNotifier<User?> {
         (ref.mounted && state.value?.id != user.id);
 
     if (ended()) return;
-    if (token != null) await _tokenStorage.saveToken(token);
+    if (token != null) {
+      await _tokenStorage.saveToken(token);
+      // iOS does not order keychain calls, so the delete of a sign-out that
+      // began during the write may already have run.
+      if (ended() && await _tokenStorage.getToken() == token) {
+        await _tokenStorage.deleteToken();
+      }
+    }
     final prefs = await SharedPreferences.getInstance();
     if (ended()) return;
     await prefs.setString(_userKey, jsonEncode(user.toJson()));

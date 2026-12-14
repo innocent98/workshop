@@ -1,9 +1,13 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
+// ignore: depend_on_referenced_packages
+import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workchop/core/models/user.dart';
@@ -35,6 +39,24 @@ const _user = User(
   role: UserRole.client,
   userType: 'client',
 );
+
+/// Keychain calls are not ordered on iOS: holds a write back so that a delete
+/// issued after it can finish first.
+class _HeldWrites extends TestFlutterSecureStoragePlatform {
+  _HeldWrites(super.data);
+
+  final release = Completer<void>();
+
+  @override
+  Future<void> write({
+    required String key,
+    required String value,
+    required Map<String, String> options,
+  }) async {
+    await release.future;
+    return super.write(key: key, value: value, options: options);
+  }
+}
 
 /// Real repository over a scripted adapter, so what is asserted is the actual
 /// `/auth/logout` and `DELETE /auth/me` wire behaviour.
@@ -150,6 +172,27 @@ void main() {
   });
 
   group('a late account change', () {
+    test('a token write that lands after the sign-out deleted the token is '
+        'undone', () async {
+      await _seedSignedInDevice();
+      final storage = _HeldWrites({'auth_token': 'tok'});
+      FlutterSecureStoragePlatform.instance = storage;
+      final container = _container(backend: _Backend(), push: _FakePush());
+      final user = (await container.read(authProvider.future))!;
+      final notifier = container.read(authProvider.notifier);
+
+      final update = notifier.updateUser(
+        user,
+        token: 'replacement',
+        session: AuthSessionService.instance.session,
+      );
+      await notifier.endSessionLocally();
+      storage.release.complete();
+      await update;
+
+      await _expectDeviceCleared();
+    });
+
     test('a profile answer that arrives after signing out stores nothing, and '
         'does not sign back in', () async {
       await _seedSignedInDevice();
