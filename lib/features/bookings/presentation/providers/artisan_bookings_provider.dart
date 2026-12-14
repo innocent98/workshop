@@ -171,6 +171,19 @@ class ArtisanBookingsNotifier extends AsyncNotifier<List<ArtisanBooking>> {
     return updatedBooking;
   }
 
+  Future<ArtisanBooking> requestRefund({
+    required int bookingId,
+    required String reason,
+  }) async {
+    final repository = ref.read(artisanBookingsRepositoryProvider);
+    final updatedBooking = await repository.requestRefund(
+      bookingId: bookingId,
+      reason: reason,
+    );
+    _upsertBooking(updatedBooking);
+    return updatedBooking;
+  }
+
   Future<ArtisanBooking> negotiateBooking({
     required int bookingId,
     required double negotiatedAmount,

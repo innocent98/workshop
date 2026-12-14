@@ -47,6 +47,7 @@ class ArtisanBookingResponseModel {
   final DateTime? completionConfirmationDeadlineAt;
   final DateTime? completionDisputedAt;
   final String? completionDisputeReason;
+  final String? disputeType;
   final List<BookingProgressLog> progressLogs;
   final String? cancellationReason;
   final String? rejectionReason;
@@ -99,6 +100,7 @@ class ArtisanBookingResponseModel {
     this.completionConfirmationDeadlineAt,
     this.completionDisputedAt,
     this.completionDisputeReason,
+    this.disputeType,
     this.progressLogs = const [],
     this.cancellationReason,
     this.rejectionReason,
@@ -199,6 +201,7 @@ class ArtisanBookingResponseModel {
           ? DateTime.parse(json['completion_disputed_at'] as String)
           : null,
       completionDisputeReason: json['completion_dispute_reason'] as String?,
+      disputeType: json['dispute_type'] as String?,
       progressLogs: (json['progress_logs'] as List<dynamic>? ?? const []).map((
         item,
       ) {
@@ -266,6 +269,7 @@ class ArtisanBookingResponseModel {
       completionConfirmationDeadlineAt: completionConfirmationDeadlineAt,
       completionDisputedAt: completionDisputedAt,
       completionDisputeReason: completionDisputeReason,
+      disputeType: disputeType,
       progressLogs: progressLogs,
       cancellationReason: cancellationReason,
       rejectionReason: rejectionReason,

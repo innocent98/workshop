@@ -123,6 +123,18 @@ class ArtisanBookingsRepositoryImpl implements ArtisanBookingsRepository {
   }
 
   @override
+  Future<ArtisanBooking> requestRefund({
+    required int bookingId,
+    required String reason,
+  }) async {
+    final response = await _remoteDataSource.requestRefund(
+      bookingId: bookingId,
+      reason: reason,
+    );
+    return response.toDomain();
+  }
+
+  @override
   Future<ArtisanBooking> negotiateBooking({
     required int bookingId,
     required double negotiatedAmount,
