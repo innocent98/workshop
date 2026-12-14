@@ -1,41 +1,19 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../client_home/domain/models/artisan.dart';
 import '../../../services/presentation/providers/services_provider.dart';
-import '../../../../core/providers/location_provider.dart';
 import '../../data/models/search_request.dart';
+import '../../domain/models/artisan_filters.dart';
 import 'nearby_artisans_provider.dart';
+import 'service_location_provider.dart';
 
-class SearchArtisansQueryInput {
-  final String query;
-  final double? latitude;
-  final double? longitude;
-
-  const SearchArtisansQueryInput({
-    required this.query,
-    this.latitude,
-    this.longitude,
-  });
-
-  @override
-  bool operator ==(Object other) {
-    return other is SearchArtisansQueryInput &&
-        other.query == query &&
-        other.latitude == latitude &&
-        other.longitude == longitude;
-  }
-
-  @override
-  int get hashCode => Object.hash(query, latitude, longitude);
-}
+typedef ArtisanQuery = ({String query, ArtisanFilters filters});
 
 /// Auto-disposed so an empty or failed search is never cached: leaving and
 /// re-entering the results screen fetches again.
 final searchArtisansByQueryProvider = FutureProvider.autoDispose
-    .family<List<Artisan>, SearchArtisansQueryInput>((ref, input) async {
+    .family<List<Artisan>, ArtisanQuery>((ref, input) async {
       final query = input.query.trim().toLowerCase();
-      final locationData = await ref.watch(locationProvider.future);
-      final latitude = input.latitude ?? locationData.latitude;
-      final longitude = input.longitude ?? locationData.longitude;
+      final origin = await ref.watch(searchOriginProvider.future);
       final services = await ref.watch(servicesProvider.future);
       final repository = ref.watch(searchRepositoryProvider);
 
@@ -52,29 +30,20 @@ final searchArtisansByQueryProvider = FutureProvider.autoDispose
                 .toList();
 
       final request = SearchArtisansRequest(
-        latitude: latitude,
-        longitude: longitude,
+        latitude: origin.latitude,
+        longitude: origin.longitude,
         radiusKm: 100.0,
-        verifiedOnly: false,
+        filters: input.filters,
+        pageSize: 100,
         serviceIds: matchedServiceIds.isEmpty ? null : matchedServiceIds,
       );
 
-      var artisans = await repository.searchArtisans(request);
+      final artisans = await repository.searchArtisans(request);
 
       // Client-side name-text matching fallback when no service name matched.
-      if (query.isNotEmpty && matchedServiceIds.isEmpty) {
-        artisans = artisans.where((artisan) {
-          return artisan.name.toLowerCase().contains(query) ||
-              artisan.service.toLowerCase().contains(query);
-        }).toList();
-      }
-
-      artisans.sort((a, b) {
-        if (a.distanceKm == null && b.distanceKm == null) return 0;
-        if (a.distanceKm == null) return 1;
-        if (b.distanceKm == null) return -1;
-        return a.distanceKm!.compareTo(b.distanceKm!);
-      });
-
-      return artisans;
+      if (query.isEmpty || matchedServiceIds.isNotEmpty) return artisans;
+      return artisans.where((artisan) {
+        return artisan.name.toLowerCase().contains(query) ||
+            artisan.service.toLowerCase().contains(query);
+      }).toList();
     });

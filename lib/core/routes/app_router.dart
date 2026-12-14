@@ -223,11 +223,13 @@ final routerProvider = Provider<GoRouter>((ref) {
           final initialCategoryId = state.uri.queryParameters['category_id'];
           final initialCategoryName =
               state.uri.queryParameters['category_name'];
+          final scheduleMode = state.uri.queryParameters['mode'] == 'schedule';
           return CustomTransitionPage(
             key: state.pageKey,
             child: ServiceCategoriesPage(
               initialCategoryId: initialCategoryId,
               initialCategoryName: initialCategoryName,
+              scheduleMode: scheduleMode,
             ),
             transitionsBuilder:
                 (context, animation, secondaryAnimation, child) {
@@ -279,7 +281,10 @@ final routerProvider = Provider<GoRouter>((ref) {
               '';
           return CustomTransitionPage(
             key: state.pageKey,
-            child: SearchResultPage(query: query),
+            child: SearchResultPage(
+              query: query,
+              scheduleMode: state.uri.queryParameters['mode'] == 'schedule',
+            ),
             transitionsBuilder:
                 (context, animation, secondaryAnimation, child) {
                   return FadeTransition(opacity: animation, child: child);

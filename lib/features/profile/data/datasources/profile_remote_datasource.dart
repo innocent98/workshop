@@ -9,7 +9,9 @@ import '../../../artisan_profile/domain/models/portfolio_item.dart';
 import '../../../services/domain/models/service.dart';
 
 class ProfileRemoteDataSource {
-  final Dio _dio = DioClient().dio;
+  ProfileRemoteDataSource({Dio? dio}) : _dio = dio ?? DioClient().dio;
+
+  final Dio _dio;
 
   Future<String> updateProfilePicture(File imageFile) async {
     try {
@@ -58,6 +60,7 @@ class ProfileRemoteDataSource {
     String? phoneNumber,
     String? bio,
     String? locationAddress,
+    bool updateServiceRadius = false,
     double? serviceRadiusKm,
     double? hourlyRateMin,
     double? hourlyRateMax,
@@ -71,7 +74,11 @@ class ProfileRemoteDataSource {
       if (phoneNumber != null) data['phone_number'] = phoneNumber;
       if (bio != null) data['bio'] = bio;
       if (locationAddress != null) data['location_address'] = locationAddress;
-      if (serviceRadiusKm != null) data['service_radius_km'] = serviceRadiusKm;
+      // A null radius removes the limit, so it is only sent when it was edited.
+      if (updateServiceRadius) {
+        data['service_radius_km'] = serviceRadiusKm;
+        data['service_radius_edited'] = true;
+      }
       if (hourlyRateMin != null) data['hourly_rate_min'] = hourlyRateMin;
       if (hourlyRateMax != null) data['hourly_rate_max'] = hourlyRateMax;
       if (yearsOfExperience != null) {

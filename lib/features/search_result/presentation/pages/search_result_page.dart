@@ -4,121 +4,45 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
-import '../../../../core/providers/location_provider.dart';
+import '../../../../core/routes/app_router.dart';
 import '../../../../core/widgets/text/text_widgets.dart';
-import '../../../client_profile/presentation/providers/client_profile_provider.dart';
+import '../../../search/domain/models/artisan_filters.dart';
 import '../../../search/presentation/providers/search_artisans_by_query_provider.dart';
+import '../../../search/presentation/widgets/artisan_filter_bar.dart';
 import '../widgets/artisan_result_card.dart';
 import '../../../search/presentation/providers/search_history_provider.dart';
-import 'service_location_picker_page.dart';
+import '../pick_service_location.dart';
 import '../../../../core/network/dio_error_mapper.dart';
 
 class SearchResultPage extends ConsumerStatefulWidget {
   final String query;
 
-  const SearchResultPage({super.key, required this.query});
+  /// Set when the customer came from "Schedule Service": picking an artisan
+  /// opens the scheduling form directly.
+  final bool scheduleMode;
+
+  const SearchResultPage({
+    super.key,
+    required this.query,
+    this.scheduleMode = false,
+  });
 
   @override
   ConsumerState<SearchResultPage> createState() => _SearchResultPageState();
 }
 
 class _SearchResultPageState extends ConsumerState<SearchResultPage> {
-  ServiceLocationSelection? _selectedLocation;
+  ArtisanFilters _filters = const ArtisanFilters();
 
-  double? get _selectedLat => _selectedLocation?.latitude;
-  double? get _selectedLon => _selectedLocation?.longitude;
+  ArtisanQuery get _searchInput => (query: widget.query, filters: _filters);
 
-  SearchArtisansQueryInput _currentSearchInput({
-    required double fallbackLat,
-    required double fallbackLon,
-  }) {
-    return SearchArtisansQueryInput(
-      query: widget.query,
-      latitude: _selectedLat ?? fallbackLat,
-      longitude: _selectedLon ?? fallbackLon,
-    );
-  }
-
-  Future<void> _openLocationPicker({
-    required double latitude,
-    required double longitude,
-    String? address,
-  }) async {
-    final picked = await Navigator.of(context).push<ServiceLocationSelection>(
-      MaterialPageRoute(
-        builder: (_) => ServiceLocationPickerPage(
-          initialLatitude: latitude,
-          initialLongitude: longitude,
-          initialAddress: address,
-        ),
-      ),
-    );
-
-    if (picked == null) return;
-
-    if (!mounted) return;
-    setState(() => _selectedLocation = picked);
-    ref.invalidate(
-      searchArtisansByQueryProvider(
-        SearchArtisansQueryInput(
-          query: widget.query,
-          latitude: picked.latitude,
-          longitude: picked.longitude,
-        ),
-      ),
-    );
-
-    try {
-      await ref
-          .read(clientProfileRemoteDataSourceProvider)
-          .updateMyLocation(
-            latitude: picked.latitude,
-            longitude: picked.longitude,
-            address: picked.address,
-          );
-      ref.invalidate(clientProfileProvider);
-    } catch (_) {}
-  }
-
-  Future<void> _onRefresh() async {
-    final clientProfile = ref.read(clientProfileProvider).asData?.value;
-    final location = ref.read(locationProvider).asData?.value;
-
-    final lat =
-        _selectedLat ?? clientProfile?.locationLatitude ?? location?.latitude;
-    final lon =
-        _selectedLon ?? clientProfile?.locationLongitude ?? location?.longitude;
-
-    if (lat == null || lon == null) return;
-
-    final input = _currentSearchInput(fallbackLat: lat, fallbackLon: lon);
-    ref.invalidate(searchArtisansByQueryProvider(input));
-    await ref.read(searchArtisansByQueryProvider(input).future);
-  }
+  Future<void> _onRefresh() =>
+      ref.refresh(searchArtisansByQueryProvider(_searchInput).future);
 
   @override
   Widget build(BuildContext context) {
-    final clientProfileAsync = ref.watch(clientProfileProvider);
-    final locationAsync = ref.watch(locationProvider);
-
-    final clientProfile = clientProfileAsync.asData?.value;
-    final location = locationAsync.asData?.value;
-
-    final fallbackLat = location?.latitude ?? 6.5244;
-    final fallbackLon = location?.longitude ?? 3.3792;
-    final effectiveLat =
-        _selectedLat ?? clientProfile?.locationLatitude ?? fallbackLat;
-    final effectiveLon =
-        _selectedLon ?? clientProfile?.locationLongitude ?? fallbackLon;
-    final effectiveAddress =
-        _selectedLocation?.address ??
-        clientProfile?.locationAddress ??
-        '${effectiveLat.toStringAsFixed(5)}, ${effectiveLon.toStringAsFixed(5)}';
-
-    final searchInput = _currentSearchInput(
-      fallbackLat: effectiveLat,
-      fallbackLon: effectiveLon,
-    );
+    final locationLabel = watchServiceLocationLabel(ref);
+    final searchInput = _searchInput;
     final artisansAsync = ref.watch(searchArtisansByQueryProvider(searchInput));
 
     return Scaffold(
@@ -194,7 +118,7 @@ class _SearchResultPageState extends ConsumerState<SearchResultPage> {
                       SizedBox(width: 4.w),
                       Expanded(
                         child: BodyText(
-                          effectiveAddress,
+                          locationLabel,
                           size: BodySize.small,
                           color: AppColors.textSecondary,
                           maxLines: 1,
@@ -205,11 +129,7 @@ class _SearchResultPageState extends ConsumerState<SearchResultPage> {
                   ),
                   SizedBox(height: 4.h),
                   GestureDetector(
-                    onTap: () => _openLocationPicker(
-                      latitude: effectiveLat,
-                      longitude: effectiveLon,
-                      address: effectiveAddress,
-                    ),
+                    onTap: () => pickServiceLocation(context, ref),
                     child: const BodyText(
                       'Edit service location',
                       size: BodySize.small,
@@ -217,6 +137,19 @@ class _SearchResultPageState extends ConsumerState<SearchResultPage> {
                       fontWeight: FontWeight.w500,
                     ),
                   ),
+                  SizedBox(height: 8.h),
+                  ArtisanFilterBar(
+                    filters: _filters,
+                    onChanged: (filters) => setState(() => _filters = filters),
+                  ),
+                  if (widget.scheduleMode) ...[
+                    SizedBox(height: 4.h),
+                    const BodyText(
+                      'Pick an artisan to schedule your service with.',
+                      size: BodySize.small,
+                      color: AppColors.textSecondary,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -243,11 +176,20 @@ class _SearchResultPageState extends ConsumerState<SearchResultPage> {
                           ),
                           SizedBox(height: 8.h),
                           BodyText(
-                            'No artisans found for "${widget.query}"',
+                            _filters.activeCount == 0
+                                ? 'No artisans found for "${widget.query}"'
+                                : 'No artisans match these filters',
                             size: BodySize.medium,
                             color: AppColors.textSecondary,
                             textAlign: TextAlign.center,
                           ),
+                          if (_filters.activeCount > 0)
+                            TextButton(
+                              onPressed: () => setState(
+                                () => _filters = const ArtisanFilters(),
+                              ),
+                              child: const Text('Clear filters'),
+                            ),
                         ],
                       );
                     }
@@ -267,17 +209,24 @@ class _SearchResultPageState extends ConsumerState<SearchResultPage> {
                           fontWeight: FontWeight.bold,
                         ),
                         SizedBox(height: AppSizes.spacing),
-                        ...artisans.map(
-                          (artisan) => ArtisanResultCard(
+                        ...artisans.map((result) {
+                          final artisan = result.withPreferredServiceFromQuery(
+                            widget.query,
+                          );
+                          return ArtisanResultCard(
                             key: ValueKey(artisan.id),
-                            artisan: artisan.withPreferredServiceFromQuery(
-                              widget.query,
-                            ),
+                            artisan: artisan,
                             distance: artisan.distanceKm != null
                                 ? '${artisan.distanceKm!.toStringAsFixed(1)} km away'
                                 : null,
-                          ),
-                        ),
+                            onTap: widget.scheduleMode
+                                ? () => context.push(
+                                    AppRoutes.scheduleService,
+                                    extra: artisan,
+                                  )
+                                : null,
+                          );
+                        }),
                       ],
                     );
                   },

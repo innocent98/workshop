@@ -6,18 +6,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/widgets/text/text_widgets.dart';
-
-class ServiceLocationSelection {
-  final double latitude;
-  final double longitude;
-  final String address;
-
-  const ServiceLocationSelection({
-    required this.latitude,
-    required this.longitude,
-    required this.address,
-  });
-}
+import '../../../search/domain/models/service_location.dart';
 
 class ServiceLocationPickerPage extends StatefulWidget {
   final double initialLatitude;

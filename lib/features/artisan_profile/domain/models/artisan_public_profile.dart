@@ -17,6 +17,9 @@ class ArtisanPublicProfile {
   /// Average minutes to accept a booking; null until the first accepted one.
   final int? responseTimeAvgMinutes;
 
+  /// False while the artisan is busy or offline and cannot be booked.
+  final bool isAvailable;
+
   const ArtisanPublicProfile({
     required this.id,
     required this.fullName,
@@ -30,6 +33,7 @@ class ArtisanPublicProfile {
     required this.totalRatings,
     required this.totalJobsCompleted,
     this.responseTimeAvgMinutes,
+    this.isAvailable = true,
   });
 
   String get hourlyRateRange {
