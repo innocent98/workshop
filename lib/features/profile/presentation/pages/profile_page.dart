@@ -21,6 +21,7 @@ import '../../../client_profile/domain/models/client_profile.dart';
 import '../../../client_profile/presentation/pages/client_profile_edit_page.dart';
 import '../../../client_profile/presentation/providers/client_profile_provider.dart';
 import '../../../verification/presentation/widgets/verification_status_tile.dart';
+import '../../../../core/widgets/common/verified_badge.dart';
 import 'artisan_portfolio_management_page.dart';
 import 'artisan_profile_edit_page.dart';
 import 'change_email_page.dart';
@@ -302,6 +303,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                   : 'Artisan',
               location: profile.location ?? 'Not specified',
               imageUrl: profile.profilePictureUrl,
+              verified: profile.isVerified,
             ),
             SizedBox(height: 32.h),
             _buildArtisanStats(profile, wallet),
@@ -367,6 +369,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     required String role,
     required String location,
     String? imageUrl,
+    bool verified = false,
   }) {
     return Center(
       child: Column(
@@ -435,6 +438,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           ),
           SizedBox(height: 16.h),
           BodyText(name, size: BodySize.large, fontWeight: FontWeight.w500),
+          if (verified) ...[SizedBox(height: 6.h), const VerifiedProBadge()],
           SizedBox(height: 4.h),
           BodyText(role, size: BodySize.medium, color: AppColors.textSecondary),
           SizedBox(height: 8.h),
@@ -538,6 +542,11 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           ),
         if (isArtisan)
           _buildMenuItem('Manage Portfolio', onTap: _openPortfolioManager),
+        if (isArtisan)
+          _buildMenuItem(
+            'My Reviews',
+            onTap: () => context.push(AppRoutes.myReviews),
+          ),
         _buildMenuItem(
           'Job History',
           onTap: () => context.push(AppRoutes.jobHistory),

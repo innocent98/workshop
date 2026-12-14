@@ -2,7 +2,6 @@ import 'dart:io';
 import 'dart:convert';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
@@ -87,7 +86,6 @@ class PushNotificationService {
     _router?.go(route);
   }
 
-  @visibleForTesting
   static String? routeForData(Map<String, dynamic> data) {
     final event = (data['event'] ?? '').toString();
     switch (event) {
@@ -105,8 +103,14 @@ class PushNotificationService {
       case 'refund_request_received':
       case 'progress_logged':
       case 'payment_confirmed':
-      case 'review_request':
         return '/client-home';
+      case 'review_request':
+        final bookingId = int.tryParse((data['booking_id'] ?? '').toString());
+        return bookingId == null
+            ? '/client-home'
+            : '/rate-booking?booking_id=$bookingId';
+      case 'review_received':
+        return '/profile/reviews';
       default:
         return '/';
     }

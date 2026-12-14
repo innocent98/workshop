@@ -216,6 +216,16 @@ class ArtisanBookingsNotifier extends AsyncNotifier<List<ArtisanBooking>> {
     return updatedBooking;
   }
 
+  /// Reflects a review just sent, ahead of the next fetch.
+  void markReviewed(int bookingId) {
+    final current = state.value;
+    if (current == null) return;
+    state = AsyncValue.data([
+      for (final item in current)
+        if (item.id == bookingId) item.copyWith(hasReview: true) else item,
+    ]);
+  }
+
   void _upsertBooking(ArtisanBooking booking) {
     final current = state.value;
     if (current == null) {

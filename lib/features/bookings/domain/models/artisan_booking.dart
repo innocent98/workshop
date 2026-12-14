@@ -107,6 +107,9 @@ class ArtisanBooking {
   final DateTime createdAt;
   final DateTime updatedAt;
 
+  /// The signed-in customer has reviewed this job (server state).
+  final bool hasReview;
+
   const ArtisanBooking({
     required this.id,
     required this.bookingReference,
@@ -159,7 +162,14 @@ class ArtisanBooking {
     this.rejectionReason,
     required this.createdAt,
     required this.updatedAt,
+    this.hasReview = false,
   });
+
+  /// Rating opens once the customer's confirmation stands.
+  bool get canBeRated =>
+      status == ArtisanBookingStatus.completed &&
+      completionConfirmedByClientAt != null &&
+      completionDisputedAt == null;
 
   /// False when the client chose "Ignore Budget", which sends 0 - 0.
   bool get hasBudget => budgetMax > 0;
@@ -227,6 +237,7 @@ class ArtisanBooking {
     String? completionDisputeReason,
     String? disputeType,
     List<BookingProgressLog>? progressLogs,
+    bool? hasReview,
   }) {
     return ArtisanBooking(
       id: id,
@@ -289,6 +300,7 @@ class ArtisanBooking {
       rejectionReason: rejectionReason ?? this.rejectionReason,
       createdAt: createdAt,
       updatedAt: updatedAt,
+      hasReview: hasReview ?? this.hasReview,
     );
   }
 }

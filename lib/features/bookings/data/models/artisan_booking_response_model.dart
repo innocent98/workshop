@@ -53,6 +53,7 @@ class ArtisanBookingResponseModel {
   final String? rejectionReason;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final bool hasReview;
 
   const ArtisanBookingResponseModel({
     required this.id,
@@ -106,6 +107,7 @@ class ArtisanBookingResponseModel {
     this.rejectionReason,
     required this.createdAt,
     required this.updatedAt,
+    this.hasReview = false,
   });
 
   factory ArtisanBookingResponseModel.fromJson(Map<String, dynamic> json) {
@@ -219,6 +221,7 @@ class ArtisanBookingResponseModel {
       rejectionReason: json['rejection_reason'] as String?,
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: DateTime.parse(json['updated_at'] as String),
+      hasReview: json['has_review'] as bool? ?? false,
     );
   }
 
@@ -275,6 +278,7 @@ class ArtisanBookingResponseModel {
       rejectionReason: rejectionReason,
       createdAt: createdAt,
       updatedAt: updatedAt,
+      hasReview: hasReview,
     );
   }
 }

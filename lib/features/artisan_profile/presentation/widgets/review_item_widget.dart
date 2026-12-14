@@ -12,7 +12,10 @@ import 'report_review_dialog.dart';
 class ReviewItemWidget extends ConsumerWidget {
   final Review review;
 
-  const ReviewItemWidget({super.key, required this.review});
+  /// When set, the artisan's reply is shown under this heading.
+  final String? replyLabel;
+
+  const ReviewItemWidget({super.key, required this.review, this.replyLabel});
 
   /// Confirm, report, then tell the user what happened.
   Future<void> _report(BuildContext context, WidgetRef ref) async {
@@ -84,20 +87,45 @@ class ReviewItemWidget extends ConsumerWidget {
                   ],
                 ),
               ),
-              BodyText(
-                _formatDate(review.date),
-                size: BodySize.small,
-                color: AppColors.textSecondary,
+              Flexible(
+                child: BodyText(
+                  _formatDate(review.date.toLocal()),
+                  size: BodySize.small,
+                  color: AppColors.textSecondary,
+                  textAlign: TextAlign.end,
+                ),
               ),
             ],
           ),
           SizedBox(height: AppSizes.spacingSmall),
-          BodyText(
-            review.comment,
-            size: BodySize.small,
-            color: AppColors.textSecondary,
-            height: 1.4,
-          ),
+          if (review.comment.isNotEmpty)
+            BodyText(
+              review.comment,
+              size: BodySize.small,
+              color: AppColors.textSecondary,
+              height: 1.4,
+            ),
+          if (replyLabel != null &&
+              (review.artisanResponse?.isNotEmpty ?? false))
+            Padding(
+              padding: EdgeInsets.only(left: 12.w, top: 8.h),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  BodyText(
+                    replyLabel!,
+                    size: BodySize.small,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  BodyText(
+                    review.artisanResponse!,
+                    size: BodySize.small,
+                    color: AppColors.textSecondary,
+                    height: 1.4,
+                  ),
+                ],
+              ),
+            ),
           // Authors cannot report their own review (the server refuses too).
           if (!isOwnReview)
             Align(
