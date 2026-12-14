@@ -16,6 +16,9 @@ class Booking {
   final bool isDisputed;
   final String? disputeReason;
 
+  /// A refund request the team has not decided yet.
+  final bool isRefundUnderReview;
+
   Booking({
     required this.id,
     required this.artisanName,
@@ -29,5 +32,6 @@ class Booking {
     this.budgetMax,
     this.isDisputed = false,
     this.disputeReason,
+    this.isRefundUnderReview = false,
   });
 }

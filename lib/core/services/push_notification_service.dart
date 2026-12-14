@@ -94,6 +94,7 @@ class PushNotificationService {
       case 'booking_created':
       case 'payment_success':
       case 'completion_confirmed':
+      case 'refund_requested':
       case 'booking_cancelled':
       case 'payment_released':
         return '/artisan-home?tab=jobs';
@@ -101,6 +102,7 @@ class PushNotificationService {
       case 'booking_rejected':
       case 'booking_started':
       case 'booking_completed':
+      case 'refund_request_received':
       case 'progress_logged':
       case 'payment_confirmed':
       case 'review_request':

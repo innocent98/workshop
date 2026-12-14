@@ -46,6 +46,13 @@ abstract class ArtisanBookingsRepository {
     required String disputeReason,
   });
 
+  /// Client asks for a refund on a paid job. The booking goes to the dispute
+  /// queue; no money moves until the team decides.
+  Future<ArtisanBooking> requestRefund({
+    required int bookingId,
+    required String reason,
+  });
+
   Future<ArtisanBooking> negotiateBooking({
     required int bookingId,
     required double negotiatedAmount,

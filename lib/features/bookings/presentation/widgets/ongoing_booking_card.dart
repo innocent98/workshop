@@ -8,12 +8,18 @@ import '../../../../core/widgets/common/verified_badge.dart';
 import '../../../../core/widgets/text/text_widgets.dart';
 import 'package:workchop/features/bookings/domain/models/booking.dart';
 
+import 'refund_review_notice.dart';
+
 class OngoingBookingCard extends StatelessWidget {
   final Booking booking;
   final VoidCallback? onTap;
   final VoidCallback? onRateTap;
   final VoidCallback? onChatTap;
   final VoidCallback? onCallTap;
+
+  /// Set only on a job a refund can be asked for.
+  final VoidCallback? onRefundTap;
+  final bool isRequestingRefund;
 
   const OngoingBookingCard({
     super.key,
@@ -22,6 +28,8 @@ class OngoingBookingCard extends StatelessWidget {
     this.onRateTap,
     this.onChatTap,
     this.onCallTap,
+    this.onRefundTap,
+    this.isRequestingRefund = false,
   });
 
   String _formatDateTime(DateTime dateTime) {
@@ -109,7 +117,13 @@ class OngoingBookingCard extends StatelessWidget {
                 ),
               ],
             ),
-            if (booking.isDisputed) ...[
+            if (booking.isRefundUnderReview) ...[
+              SizedBox(height: AppSizes.spacingSmall),
+              RefundReviewNotice(
+                forArtisan: false,
+                reason: booking.disputeReason,
+              ),
+            ] else if (booking.isDisputed) ...[
               SizedBox(height: AppSizes.spacingSmall),
               _DisputedBanner(reason: booking.disputeReason),
             ],
@@ -214,6 +228,23 @@ class OngoingBookingCard extends StatelessWidget {
                 ],
               ],
             ),
+            if (onRefundTap != null || isRequestingRefund)
+              SizedBox(
+                width: double.infinity,
+                child: TextButton(
+                  key: const Key('request_refund_button'),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    foregroundColor: AppColors.error,
+                  ),
+                  onPressed: isRequestingRefund ? null : onRefundTap,
+                  child: Text(
+                    isRequestingRefund
+                        ? 'Sending request...'
+                        : 'Request refund',
+                  ),
+                ),
+              ),
           ],
         ),
       ),

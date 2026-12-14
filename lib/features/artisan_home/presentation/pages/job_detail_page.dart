@@ -18,6 +18,7 @@ import '../../../../core/widgets/common/error_state.dart';
 import '../../../../core/utils/money_format.dart';
 import '../../../bookings/presentation/widgets/negotiation_dialog.dart';
 import '../../../bookings/domain/job_directions.dart';
+import '../../../bookings/presentation/widgets/refund_review_notice.dart';
 
 class JobDetailPage extends ConsumerStatefulWidget {
   final ArtisanBooking job;
@@ -102,7 +103,9 @@ class _JobDetailPageState extends ConsumerState<JobDetailPage> {
                               borderRadius: BorderRadius.circular(16.r),
                             ),
                             child: BodyText(
-                              _statusLabel(booking.status),
+                              booking.isRefundUnderReview
+                                  ? 'Refund under review'
+                                  : _statusLabel(booking.status),
                               size: BodySize.small,
                               color: AppColors.primary,
                               fontWeight: FontWeight.w500,
@@ -340,6 +343,13 @@ class _JobDetailPageState extends ConsumerState<JobDetailPage> {
   }
 
   Widget _buildActionSection(ArtisanBooking booking) {
+    if (booking.isRefundUnderReview) {
+      return RefundReviewNotice(
+        forArtisan: true,
+        reason: booking.completionDisputeReason,
+      );
+    }
+
     if (_isSubmitting) {
       return SizedBox(
         width: double.infinity,
