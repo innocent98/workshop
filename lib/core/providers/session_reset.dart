@@ -6,6 +6,7 @@ import '../../features/artisan_profile/presentation/providers/artisan_wallet_pro
 import '../../features/artisan_profile/presentation/providers/report_review_provider.dart';
 import '../../features/bookings/presentation/providers/artisan_bookings_provider.dart';
 import '../../features/bookings/presentation/providers/payment_verification_provider.dart';
+import '../../features/bookings/presentation/providers/review_submission_provider.dart';
 import '../../features/bookings/presentation/providers/wallet_provider.dart';
 import '../../features/client_profile/presentation/providers/client_profile_provider.dart';
 import '../../features/notifications/presentation/providers/notifications_provider.dart';
@@ -51,6 +52,7 @@ final List<ProviderOrFamily> userScopedProviders = <ProviderOrFamily>[
   passwordResetProvider,
   serviceGuardProvider,
   reportedReviewIdsProvider,
+  reviewSubmissionProvider,
 ];
 
 /// Invalidates every account-scoped provider. Pass `ref.invalidate`.

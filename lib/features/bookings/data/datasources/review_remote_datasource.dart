@@ -4,7 +4,9 @@ import '../../../../core/network/api_exception.dart';
 import '../../../../core/network/dio_client.dart';
 
 class ReviewRemoteDataSource {
-  final Dio _dio = DioClient().dio;
+  ReviewRemoteDataSource({Dio? dio}) : _dio = dio ?? DioClient().dio;
+
+  final Dio _dio;
 
   Future<void> createReview({
     required int bookingId,

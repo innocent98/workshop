@@ -32,6 +32,9 @@ import '../../features/profile/presentation/pages/job_history_page.dart';
 import '../../features/location/presentation/pages/location_gate_page.dart';
 import '../../features/verification/presentation/pages/verify_identity_page.dart';
 import '../../features/notifications/presentation/pages/notifications_page.dart';
+import '../../features/bookings/presentation/pages/rate_booking_page.dart';
+import '../../features/booking/presentation/pages/booking_preferences_page.dart';
+import '../../features/artisan_profile/presentation/pages/my_reviews_page.dart';
 import '../providers/service_guard_provider.dart';
 import '../../features/bookings/domain/models/artisan_booking.dart';
 
@@ -55,6 +58,9 @@ class AppRoutes {
   static const String verifyIdentity = '/profile/verify-identity';
   static const String locationGate = '/location-gate';
   static const String notifications = '/notifications';
+  static const String rateBooking = '/rate-booking';
+  static const String myReviews = '/profile/reviews';
+  static const String bookingPreferences = '/booking-preferences';
 
   // Auth routes
   static const String login = '/auth/login';
@@ -372,6 +378,30 @@ final routerProvider = Provider<GoRouter>((ref) {
             return FadeTransition(opacity: animation, child: child);
           },
         ),
+      ),
+
+      GoRoute(
+        path: AppRoutes.rateBooking,
+        name: 'rateBooking',
+        redirect: (context, state) =>
+            int.tryParse(state.uri.queryParameters['booking_id'] ?? '') == null
+            ? AppRoutes.clientHome
+            : null,
+        builder: (context, state) => RateBookingPage(
+          bookingId: int.parse(state.uri.queryParameters['booking_id']!),
+        ),
+      ),
+
+      GoRoute(
+        path: AppRoutes.myReviews,
+        name: 'myReviews',
+        builder: (context, state) => const MyReviewsPage(),
+      ),
+
+      GoRoute(
+        path: AppRoutes.bookingPreferences,
+        name: 'bookingPreferences',
+        builder: (context, state) => const BookingPreferencesPage(),
       ),
 
       // Auth Routes

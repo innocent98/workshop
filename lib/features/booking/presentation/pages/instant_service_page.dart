@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
 import '../../../../core/network/api_exception.dart';
@@ -19,6 +20,8 @@ import '../../../client_home/domain/models/artisan.dart';
 import '../../../client_profile/presentation/providers/client_profile_provider.dart';
 import '../../../services/presentation/providers/services_provider.dart';
 import '../../data/booking_remote_datasource.dart';
+import '../../data/booking_preferences_store.dart';
+import '../../../artisan_profile/presentation/providers/report_review_provider.dart';
 import '../../domain/job_location.dart';
 import '../refresh_unavailable_artisan.dart';
 import '../../../search/presentation/providers/service_location_provider.dart';
@@ -41,6 +44,9 @@ class _InstantServicePageState extends ConsumerState<InstantServicePage> {
   String? _addressError;
   bool _isSubmitting = false;
   late final Set<int> _selectedServiceIndexes;
+  static const _defaultMinBudget = '25,000';
+  static const _defaultMaxBudget = '35,000';
+  bool _usualBudget = false;
 
   @override
   void initState() {
@@ -50,8 +56,30 @@ class _InstantServicePageState extends ConsumerState<InstantServicePage> {
     };
     // The API requires a budget range, so start from a visible default the
     // user can edit rather than an empty (invalid) form.
-    _minBudgetController.text = '25,000';
-    _maxBudgetController.text = '35,000';
+    _minBudgetController.text = _defaultMinBudget;
+    _maxBudgetController.text = _defaultMaxBudget;
+    _prefillBudget();
+  }
+
+  /// Swaps the default range for the customer's usual one, unless they have
+  /// already started typing.
+  Future<void> _prefillBudget() async {
+    final userId = ref.read(currentUserIdProvider);
+    if (userId == null) return;
+    final saved = await ref.read(bookingPreferencesStoreProvider).load(userId);
+    final min = saved?.budgetMin;
+    final max = saved?.budgetMax;
+    if (!mounted || min == null || max == null) return;
+    if (_minBudgetController.text != _defaultMinBudget ||
+        _maxBudgetController.text != _defaultMaxBudget) {
+      return;
+    }
+    final amount = NumberFormat('#,##0');
+    setState(() {
+      _minBudgetController.text = amount.format(min);
+      _maxBudgetController.text = amount.format(max);
+      _usualBudget = true;
+    });
   }
 
   @override
@@ -491,8 +519,10 @@ class _InstantServicePageState extends ConsumerState<InstantServicePage> {
                       ],
                     ),
                     SizedBox(height: 6.h),
-                    const BodyText(
-                      'Default range, edit to match your budget',
+                    BodyText(
+                      _usualBudget
+                          ? 'Your usual range, edit for this job'
+                          : 'Default range, edit to match your budget',
                       size: BodySize.small,
                       color: AppColors.textSecondary,
                     ),

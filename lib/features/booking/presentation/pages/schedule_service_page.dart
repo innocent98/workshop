@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
 import '../../../../core/network/api_exception.dart';
@@ -19,6 +20,8 @@ import '../../../client_home/domain/models/artisan.dart';
 import '../../../client_profile/presentation/providers/client_profile_provider.dart';
 import '../../../services/presentation/providers/services_provider.dart';
 import '../../data/booking_remote_datasource.dart';
+import '../../data/booking_preferences_store.dart';
+import '../../../artisan_profile/presentation/providers/report_review_provider.dart';
 import '../../domain/job_location.dart';
 import '../refresh_unavailable_artisan.dart';
 import '../../../search/presentation/providers/service_location_provider.dart';
@@ -45,7 +48,8 @@ class _ScheduleServicePageState extends ConsumerState<ScheduleServicePage> {
 
   late DateTime _currentMonth;
   late int _selectedDay;
-  String _selectedTimeSlot = '10:00 AM';
+  static const _defaultTimeSlot = '10:00 AM';
+  String _selectedTimeSlot = _defaultTimeSlot;
 
   @override
   void initState() {
@@ -56,7 +60,30 @@ class _ScheduleServicePageState extends ConsumerState<ScheduleServicePage> {
     _selectedServiceIndexes = <int>{
       widget.artisan.initialServiceIndex(_serviceOptions()),
     };
-    // Budget is optional here ("Ignore Budget" sends 0 - 0), so start empty.
+    // Budget is optional here ("Ignore Budget" sends 0 - 0), so it stays
+    // empty unless the customer saved a usual range.
+    _prefillPreferences();
+  }
+
+  Future<void> _prefillPreferences() async {
+    final userId = ref.read(currentUserIdProvider);
+    if (userId == null) return;
+    final saved = await ref.read(bookingPreferencesStoreProvider).load(userId);
+    if (!mounted || saved == null) return;
+
+    final min = saved.budgetMin;
+    final max = saved.budgetMax;
+    final untouched =
+        _minBudgetController.text.isEmpty && _maxBudgetController.text.isEmpty;
+    if (min != null && max != null && untouched) {
+      final amount = NumberFormat('#,##0');
+      _minBudgetController.text = amount.format(min);
+      _maxBudgetController.text = amount.format(max);
+    }
+    final time = saved.time;
+    if (time != null && _selectedTimeSlot == _defaultTimeSlot) {
+      setState(() => _selectedTimeSlot = time.slot);
+    }
   }
 
   @override
@@ -850,6 +877,7 @@ class _TimeSlotSelector extends StatefulWidget {
 
 class _TimeSlotSelectorState extends State<_TimeSlotSelector> {
   final ScrollController _scrollController = ScrollController();
+  String? _tapped;
 
   @override
   void initState() {
@@ -858,6 +886,20 @@ class _TimeSlotSelectorState extends State<_TimeSlotSelector> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _scrollToSelectedTime();
     });
+  }
+
+  @override
+  void didUpdateWidget(_TimeSlotSelector oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A slot set from outside (saved preference) may be off screen.
+    final changedOutside =
+        widget.selectedTimeSlot != oldWidget.selectedTimeSlot &&
+        widget.selectedTimeSlot != _tapped;
+    if (changedOutside) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _scrollToSelectedTime();
+      });
+    }
   }
 
   @override
@@ -941,7 +983,10 @@ class _TimeSlotSelectorState extends State<_TimeSlotSelector> {
           final isSelected = timeSlot == widget.selectedTimeSlot;
 
           return GestureDetector(
-            onTap: () => widget.onTimeSlotSelected(timeSlot),
+            onTap: () {
+              _tapped = timeSlot;
+              widget.onTimeSlotSelected(timeSlot);
+            },
             child: Container(
               padding: EdgeInsets.symmetric(
                 horizontal: AppSizes.spacing,
@@ -1002,24 +1047,26 @@ class _BudgetModal extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              RichText(
-                text: TextSpan(
-                  text: 'Budget range ',
-                  style: TextStyle(
-                    fontSize: AppSizes.body,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
-                  children: [
-                    TextSpan(
-                      text: '(optional)',
-                      style: TextStyle(
-                        fontSize: AppSizes.body,
-                        fontWeight: FontWeight.w400,
-                        color: AppColors.textSecondary,
-                      ),
+              Expanded(
+                child: RichText(
+                  text: TextSpan(
+                    text: 'Budget range ',
+                    style: TextStyle(
+                      fontSize: AppSizes.body,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
                     ),
-                  ],
+                    children: [
+                      TextSpan(
+                        text: '(optional)',
+                        style: TextStyle(
+                          fontSize: AppSizes.body,
+                          fontWeight: FontWeight.w400,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               IconButton(

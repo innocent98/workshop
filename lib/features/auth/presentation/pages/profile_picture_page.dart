@@ -168,7 +168,7 @@ class _ProfilePicturePageState extends ConsumerState<ProfilePicturePage> {
       }
       context.go(
         AppRoutes.locationGate,
-        extra: {'scope': 'client', 'nextRoute': AppRoutes.clientHome},
+        extra: {'scope': 'client', 'nextRoute': AppRoutes.bookingPreferences},
       );
     } catch (e) {
       if (mounted) {

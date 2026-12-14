@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -11,16 +13,17 @@ import '../../../../core/utils/phone_launcher.dart';
 import '../../../../core/widgets/text/text_widgets.dart';
 import '../../../booking/data/booking_remote_datasource.dart';
 import '../../data/datasources/payment_remote_datasource.dart';
-import '../../data/datasources/review_remote_datasource.dart';
 import '../../domain/models/artisan_booking.dart';
 import '../../domain/dispute_rules.dart';
 import '../../domain/models/booking.dart';
 import '../../domain/payment_verification.dart';
 import '../providers/artisan_bookings_provider.dart';
 import '../providers/payment_verification_provider.dart';
+import '../providers/review_submission_provider.dart';
 import '../widgets/dispute_completion_dialog.dart';
 import '../widgets/refund_review_notice.dart';
 import '../widgets/request_refund_dialog.dart';
+import '../widgets/review_dialog.dart';
 import '../widgets/pending_payment_banner.dart';
 import '../widgets/completed_booking_card.dart';
 import '../widgets/ongoing_booking_card.dart';
@@ -42,10 +45,6 @@ class _BookingsPageState extends ConsumerState<BookingsPage> {
       BookingRemoteDataSource();
   final PaymentRemoteDataSource _paymentRemoteDataSource =
       PaymentRemoteDataSource();
-  final ReviewRemoteDataSource _reviewRemoteDataSource =
-      ReviewRemoteDataSource();
-  final Set<int> _reviewedBookingIds = <int>{};
-  final Set<int> _reviewSubmittingBookingIds = <int>{};
   final Set<int> _paymentSubmittingBookingIds = <int>{};
   final Set<int> _confirmingCompletionBookingIds = <int>{};
   final Set<int> _negotiationSubmittingBookingIds = <int>{};
@@ -73,12 +72,6 @@ class _BookingsPageState extends ConsumerState<BookingsPage> {
       case ArtisanBookingStatus.unknown:
         return 'requested';
     }
-  }
-
-  bool _canRateBooking(ArtisanBooking booking) {
-    return booking.status == ArtisanBookingStatus.completed &&
-        booking.completionConfirmedByClientAt != null &&
-        booking.completionDisputedAt == null;
   }
 
   Booking _toUiBooking(ArtisanBooking booking) {
@@ -221,73 +214,6 @@ class _BookingsPageState extends ConsumerState<BookingsPage> {
     );
   }
 
-  Future<void> _rateBooking(ArtisanBooking booking) async {
-    if (!_canRateBooking(booking)) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'You can rate only after completion has been confirmed.',
-          ),
-        ),
-      );
-      return;
-    }
-
-    if (_reviewedBookingIds.contains(booking.id)) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Review already submitted for this job')),
-      );
-      return;
-    }
-
-    final input = await _promptReviewDetails();
-    if (input == null) return;
-
-    setState(() => _reviewSubmittingBookingIds.add(booking.id));
-    try {
-      await _reviewRemoteDataSource.createReview(
-        bookingId: booking.id,
-        rating: input.rating,
-        reviewText: input.reviewText,
-        isAnonymous: input.isAnonymous,
-      );
-
-      setState(() {
-        _reviewSubmittingBookingIds.remove(booking.id);
-        _reviewedBookingIds.add(booking.id);
-      });
-
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Review submitted')));
-    } catch (e) {
-      final alreadyReviewed =
-          e is ApiException &&
-          e.message.toLowerCase().contains('review already exists');
-
-      if (alreadyReviewed) {
-        setState(() {
-          _reviewSubmittingBookingIds.remove(booking.id);
-          _reviewedBookingIds.add(booking.id);
-        });
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Review was already submitted')),
-        );
-        return;
-      }
-
-      setState(() => _reviewSubmittingBookingIds.remove(booking.id));
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(userMessage(e))));
-    }
-  }
-
   Future<void> _payForAcceptedBooking(ArtisanBooking booking) async {
     if (_paymentSubmittingBookingIds.contains(booking.id)) return;
 
@@ -413,13 +339,17 @@ class _BookingsPageState extends ConsumerState<BookingsPage> {
 
     setState(() => _confirmingCompletionBookingIds.add(booking.id));
     try {
-      await ref
+      final confirmed = await ref
           .read(artisanBookingsProvider.notifier)
           .confirmCompletion(bookingId: booking.id);
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Job completion confirmed')));
+      // Confirming happens once per job, so this prompt does too.
+      if (confirmed.canBeRated && !confirmed.hasReview) {
+        unawaited(promptReview(context, ref, confirmed.id));
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -430,13 +360,6 @@ class _BookingsPageState extends ConsumerState<BookingsPage> {
         setState(() => _confirmingCompletionBookingIds.remove(booking.id));
       }
     }
-  }
-
-  Future<_ReviewInput?> _promptReviewDetails() async {
-    return showDialog<_ReviewInput>(
-      context: context,
-      builder: (_) => const _ReviewDialog(),
-    );
   }
 
   Future<String?> _promptCancellationReason() async {
@@ -609,10 +532,11 @@ class _BookingsPageState extends ConsumerState<BookingsPage> {
       ];
     }
 
+    final submittingReviews = ref.watch(reviewSubmissionProvider);
     return filtered.map((item) {
       final booking = _toUiBooking(item);
       final isCompleted = _statusForUi(item.status) == 'completed';
-      final canRate = _canRateBooking(item);
+      final canRate = item.canBeRated;
       final needsClientConfirmation =
           isCompleted &&
           item.completionConfirmedByClientAt == null &&
@@ -627,15 +551,14 @@ class _BookingsPageState extends ConsumerState<BookingsPage> {
         secondaryActionLabel: needsClientConfirmation
             ? (confirming ? 'Confirming...' : 'Confirm Job Completion')
             : 'View Details',
-        onRateTap: canRate ? () => _rateBooking(item) : null,
+        onRateTap: canRate ? () => promptReview(context, ref, item.id) : null,
         onDisputeTap: canDisputeCompletion(item)
             ? (_disputingBookingIds.contains(item.id)
                   ? null
                   : () => _disputeJobCompletion(item))
             : null,
-        isReviewSubmitted: canRate && _reviewedBookingIds.contains(item.id),
-        isSubmittingReview:
-            canRate && _reviewSubmittingBookingIds.contains(item.id),
+        isReviewSubmitted: canRate && item.hasReview,
+        isSubmittingReview: canRate && submittingReviews.contains(item.id),
       );
     }).toList();
   }
@@ -1681,168 +1604,6 @@ class _CancelBookingDialogState extends State<_CancelBookingDialog> {
   }
 }
 
-class _ReviewDialog extends StatefulWidget {
-  const _ReviewDialog();
-
-  @override
-  State<_ReviewDialog> createState() => _ReviewDialogState();
-}
-
-class _ReviewDialogState extends State<_ReviewDialog> {
-  double _rating = 5.0;
-  bool _anonymous = false;
-  String? _localError;
-  late final TextEditingController _reviewController;
-
-  @override
-  void initState() {
-    super.initState();
-    _reviewController = TextEditingController();
-  }
-
-  @override
-  void dispose() {
-    _reviewController.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    final comment = _reviewController.text.trim();
-    if (comment.length > 1000) {
-      setState(() => _localError = 'Comment must be 1000 characters or less');
-      return;
-    }
-    Navigator.of(context).pop(
-      _ReviewInput(
-        rating: _rating,
-        reviewText: comment.isEmpty ? null : comment,
-        isAnonymous: _anonymous,
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final dialogWidth = MediaQuery.of(context).size.width * 0.94;
-    return Dialog(
-      insetPadding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 24.h),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18.r)),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: dialogWidth > 560 ? 560 : dialogWidth,
-        ),
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(18.w, 16.h, 18.w, 14.h),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.star_rate_rounded,
-                      color: AppColors.primary,
-                      size: 22.r,
-                    ),
-                    SizedBox(width: 8.w),
-                    const Expanded(
-                      child: Text(
-                        'Rate Artisan',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close),
-                      tooltip: 'Close',
-                    ),
-                  ],
-                ),
-                SizedBox(height: 8.h),
-                const Text(
-                  'How was the service?',
-                  style: TextStyle(fontSize: 13),
-                ),
-                SizedBox(height: 10.h),
-                DropdownButtonFormField<double>(
-                  initialValue: _rating,
-                  items: List.generate(9, (index) {
-                    final value = 1.0 + (index * 0.5);
-                    return DropdownMenuItem(
-                      value: value,
-                      child: Text(value.toStringAsFixed(1)),
-                    );
-                  }),
-                  onChanged: (value) {
-                    if (value == null) return;
-                    setState(() => _rating = value);
-                  },
-                  decoration: const InputDecoration(
-                    labelText: 'Rating',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                SizedBox(height: 12.h),
-                TextField(
-                  controller: _reviewController,
-                  minLines: 2,
-                  maxLines: 4,
-                  decoration: const InputDecoration(
-                    labelText: 'Comment (optional)',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                SizedBox(height: 8.h),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: _anonymous,
-                  onChanged: (value) =>
-                      setState(() => _anonymous = value ?? false),
-                  title: const Text('Post anonymously'),
-                ),
-                if (_localError != null)
-                  BodyText(
-                    _localError!,
-                    size: BodySize.small,
-                    color: Colors.red,
-                  ),
-                SizedBox(height: 10.h),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: const Text(
-                          'Not now',
-                          style: TextStyle(fontSize: 13),
-                        ),
-                      ),
-                    ),
-                    SizedBox(width: 10.w),
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: _submit,
-                        child: const Text(
-                          'Submit Review',
-                          style: TextStyle(fontSize: 13),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _UpdateBookingInput {
   final DateTime jobDateLocal;
   final String? jobDescription;
@@ -1856,18 +1617,6 @@ class _UpdateBookingInput {
     required this.budgetMin,
     required this.budgetMax,
     required this.cancellationReason,
-  });
-}
-
-class _ReviewInput {
-  final double rating;
-  final String? reviewText;
-  final bool isAnonymous;
-
-  const _ReviewInput({
-    required this.rating,
-    required this.reviewText,
-    required this.isAnonymous,
   });
 }
 

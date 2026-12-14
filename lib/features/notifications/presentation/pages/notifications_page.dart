@@ -1,11 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/services/push_notification_service.dart';
 import '../../../../core/widgets/text/text_widgets.dart';
 import '../../domain/models/app_notification.dart';
 import '../providers/notifications_provider.dart';
+
+const _reviewEvents = {'review_request', 'review_received'};
 
 class NotificationsPage extends ConsumerStatefulWidget {
   const NotificationsPage({super.key});
@@ -97,6 +103,15 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                   notification: notification,
                   trailingText: _timeAgo(notification.createdAt),
                   onTap: () async {
+                    // Only the review screens: the other routes are the home
+                    // shells, which this list already sits on top of.
+                    if (_reviewEvents.contains(notification.eventType)) {
+                      final route = PushNotificationService.routeForData({
+                        ...?notification.payload,
+                        'event': notification.eventType,
+                      });
+                      if (route != null) unawaited(context.push(route));
+                    }
                     if (!notification.isRead) {
                       await ref
                           .read(notificationsDataSourceProvider)

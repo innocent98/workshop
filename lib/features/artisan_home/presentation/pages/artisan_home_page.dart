@@ -25,6 +25,8 @@ import '../../../notifications/presentation/providers/notifications_provider.dar
 import '../../../../core/network/dio_error_mapper.dart';
 import '../../../../core/utils/money_format.dart';
 import '../../../bookings/presentation/widgets/negotiation_dialog.dart';
+import '../../../../core/widgets/common/verified_badge.dart';
+import '../../../artisan_profile/presentation/widgets/my_reviews_tile.dart';
 
 class ArtisanHomePage extends ConsumerStatefulWidget {
   const ArtisanHomePage({super.key});
@@ -103,6 +105,8 @@ class _ArtisanHomePageState extends ConsumerState<ArtisanHomePage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _buildStatsCardsSection(),
+                      SizedBox(height: 8.h),
+                      _buildReviewsTile(),
                       SizedBox(height: 8.h),
                       Padding(
                         padding: EdgeInsets.symmetric(horizontal: 2.w),
@@ -502,20 +506,48 @@ class _ArtisanHomePageState extends ConsumerState<ArtisanHomePage> {
     );
   }
 
+  Widget _buildReviewsTile() {
+    final rating = ref.watch(
+      artisanProfileProvider.select(
+        (s) => s.asData?.value.averageRating ?? 0.0,
+      ),
+    );
+    return MyReviewsTile(
+      averageRating: rating,
+      onTap: () => context.push(AppRoutes.myReviews),
+    );
+  }
+
   Widget _buildHeader(String name, String? profilePictureUrl, int unreadCount) {
+    final isVerified = ref.watch(
+      artisanProfileProvider.select((s) => s.asData?.value.isVerified ?? false),
+    );
     return Row(
       children: [
         ProfileAvatar(imageUrl: profilePictureUrl, name: name, radius: 18),
         SizedBox(width: 10.w),
         Expanded(
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              BodyText('Welcome, ', size: BodySize.large),
-              BodyText(
-                name,
-                size: BodySize.medium,
-                fontWeight: FontWeight.w500,
+              Row(
+                children: [
+                  BodyText('Welcome, ', size: BodySize.large),
+                  Flexible(
+                    child: BodyText(
+                      name,
+                      size: BodySize.medium,
+                      fontWeight: FontWeight.w500,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
               ),
+              if (isVerified) ...[
+                SizedBox(height: 4.h),
+                const VerifiedProBadge(),
+              ],
             ],
           ),
         ),

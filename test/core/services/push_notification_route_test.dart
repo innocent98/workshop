@@ -12,6 +12,33 @@ void main() {
     });
   }
 
+  test('tapping a review request opens the rating screen for that job', () {
+    expect(
+      PushNotificationService.routeForData({
+        'event': 'review_request',
+        'booking_id': '42',
+      }),
+      '${AppRoutes.rateBooking}?booking_id=42',
+    );
+  });
+
+  test('a review request with a broken booking id falls back to home', () {
+    expect(
+      PushNotificationService.routeForData({
+        'event': 'review_request',
+        'booking_id': '42&x=1',
+      }),
+      AppRoutes.clientHome,
+    );
+  });
+
+  test("tapping an artisan's new review push opens their reviews", () {
+    expect(
+      PushNotificationService.routeForData({'event': 'review_received'}),
+      AppRoutes.myReviews,
+    );
+  });
+
   test("the artisan's payment push still opens their jobs", () {
     expect(
       PushNotificationService.routeForData({'event': 'payment_success'}),
