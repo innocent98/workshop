@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import '../services/token_storage_service.dart';
 import '../services/auth_session_service.dart';
 import 'api_exception.dart';
@@ -16,6 +17,13 @@ class AuthInterceptor extends Interceptor {
     // the error snackbar, so the user saw no feedback at all.
     '/auth/login',
     '/auth/google',
+  ];
+
+  /// Requests that answer with a replacement token. They must not wait for the
+  /// replacement they are part of.
+  static const _tokenReplacingPaths = <String>[
+    '/auth/change-password',
+    '/auth/me/email/change-confirm',
   ];
   static const _authFailureHints = <String>[
     'not authenticated',
@@ -36,8 +44,30 @@ class AuthInterceptor extends Interceptor {
     handler.next(options);
   }
 
+  /// True when the request went out with a token that has since been replaced
+  /// (an email change revokes the old one), so its refusal says nothing about
+  /// the current session.
+  Future<bool> _sentReplacedToken(RequestOptions options) async {
+    final sent = options.headers['Authorization'];
+    if (sent == null) return false;
+    try {
+      if (!_tokenReplacingPaths.any(options.path.contains)) {
+        await AuthSessionService.instance.tokenSettled;
+      }
+      final current = await _tokenStorage.getToken();
+      return current != null && current.isNotEmpty && sent != 'Bearer $current';
+    } catch (e) {
+      // The handler must still be called, or the request never completes.
+      debugPrint('Could not read the stored token: $e');
+      return false;
+    }
+  }
+
   @override
-  void onError(DioException err, ErrorInterceptorHandler handler) {
+  Future<void> onError(
+    DioException err,
+    ErrorInterceptorHandler handler,
+  ) async {
     final statusCode = err.response?.statusCode;
     final requestPath = err.requestOptions.path;
 
@@ -54,7 +84,7 @@ class AuthInterceptor extends Interceptor {
         !shouldPreserveToken &&
         (statusCode == 401 || (statusCode == 403 && looksLikeAuthFailure));
 
-    if (shouldForceLogout) {
+    if (shouldForceLogout && !await _sentReplacedToken(err.requestOptions)) {
       unawaited(AuthSessionService.instance.forceLogout(errorMessage));
       handler.reject(
         DioException(

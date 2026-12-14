@@ -4,6 +4,8 @@ import '../../domain/models/artisan_profile.dart';
 class ArtisanProfileResponseModel {
   final String id;
   final String fullName;
+  final String? email;
+  final String? phoneNumber;
   final String? profilePictureUrl;
   final String availabilityStatus;
   final int totalJobsCompleted;
@@ -22,6 +24,8 @@ class ArtisanProfileResponseModel {
   const ArtisanProfileResponseModel({
     required this.id,
     required this.fullName,
+    this.email,
+    this.phoneNumber,
     this.profilePictureUrl,
     required this.availabilityStatus,
     required this.totalJobsCompleted,
@@ -42,6 +46,8 @@ class ArtisanProfileResponseModel {
     return ArtisanProfileResponseModel(
       id: json['id'] as String,
       fullName: json['full_name'] as String,
+      email: json['email'] as String?,
+      phoneNumber: json['phone_number'] as String?,
       profilePictureUrl: json['profile_picture_url'] as String?,
       availabilityStatus: json['availability_status'] as String,
       totalJobsCompleted: (json['total_jobs_completed'] as num? ?? 0).toInt(),
@@ -67,6 +73,8 @@ class ArtisanProfileResponseModel {
     return ArtisanProfile(
       id: id,
       fullName: fullName,
+      email: email,
+      phoneNumber: phoneNumber,
       profilePictureUrl: profilePictureUrl,
       availabilityStatus: AvailabilityStatus.fromApiString(availabilityStatus),
       totalJobsCompleted: totalJobsCompleted,

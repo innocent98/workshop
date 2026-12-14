@@ -1,9 +1,13 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
+// ignore: depend_on_referenced_packages
+import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workchop/core/models/user.dart';
@@ -12,6 +16,7 @@ import 'package:workchop/core/providers/auth_provider.dart';
 import 'package:workchop/core/providers/registration_provider.dart';
 import 'package:workchop/core/providers/service_guard_provider.dart';
 import 'package:workchop/core/providers/session_reset.dart';
+import 'package:workchop/core/services/auth_session_service.dart';
 import 'package:workchop/core/services/push_token_gateway.dart';
 import 'package:workchop/core/services/token_storage_service.dart';
 import 'package:workchop/features/auth/data/datasources/auth_remote_datasource.dart';
@@ -34,6 +39,24 @@ const _user = User(
   role: UserRole.client,
   userType: 'client',
 );
+
+/// Keychain calls are not ordered on iOS: holds a write back so that a delete
+/// issued after it can finish first.
+class _HeldWrites extends TestFlutterSecureStoragePlatform {
+  _HeldWrites(super.data);
+
+  final release = Completer<void>();
+
+  @override
+  Future<void> write({
+    required String key,
+    required String value,
+    required Map<String, String> options,
+  }) async {
+    await release.future;
+    return super.write(key: key, value: value, options: options);
+  }
+}
 
 /// Real repository over a scripted adapter, so what is asserted is the actual
 /// `/auth/logout` and `DELETE /auth/me` wire behaviour.
@@ -68,9 +91,12 @@ class _FakePush implements PushTokenGateway {
   _FakePush({this.unregisterThrows = false});
   final bool unregisterThrows;
   int unregisterCalls = 0;
+  int syncCalls = 0;
 
   @override
-  Future<void> sync() async {}
+  Future<void> sync() async {
+    syncCalls++;
+  }
 
   @override
   Future<void> unregister() async {
@@ -123,6 +149,86 @@ Future<void> _expectDeviceCleared() async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('a replacement token registers this device for push again, a plain '
+      'profile update does not', () async {
+    await _seedSignedInDevice();
+    final push = _FakePush();
+    final container = _container(backend: _Backend(), push: push);
+    final user = (await container.read(authProvider.future))!;
+    final notifier = container.read(authProvider.notifier);
+    final afterStart = push.syncCalls;
+
+    await notifier.updateUser(user);
+    expect(push.syncCalls, afterStart);
+
+    await notifier.updateUser(
+      user,
+      token: 'replacement',
+      session: AuthSessionService.instance.session,
+    );
+    await pumpEventQueue();
+    expect(push.syncCalls, afterStart + 1);
+  });
+
+  group('a late account change', () {
+    test('a token write that lands after the sign-out deleted the token is '
+        'undone', () async {
+      await _seedSignedInDevice();
+      final storage = _HeldWrites({'auth_token': 'tok'});
+      FlutterSecureStoragePlatform.instance = storage;
+      final container = _container(backend: _Backend(), push: _FakePush());
+      final user = (await container.read(authProvider.future))!;
+      final notifier = container.read(authProvider.notifier);
+
+      final update = notifier.updateUser(
+        user,
+        token: 'replacement',
+        session: AuthSessionService.instance.session,
+      );
+      await notifier.endSessionLocally();
+      storage.release.complete();
+      await update;
+
+      await _expectDeviceCleared();
+    });
+
+    test('a profile answer that arrives after signing out stores nothing, and '
+        'does not sign back in', () async {
+      await _seedSignedInDevice();
+      final container = _container(backend: _Backend(), push: _FakePush());
+      final user = (await container.read(authProvider.future))!;
+      final notifier = container.read(authProvider.notifier);
+
+      await notifier.logout();
+      await notifier.updateUser(user);
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('user_data'), isNull);
+      expect(container.read(authProvider).value, isNull);
+    });
+
+    test('a token is not stored while a sign-out is in progress, even for a '
+        'request made after it started', () async {
+      await _seedSignedInDevice();
+      final container = _container(backend: _Backend(), push: _FakePush());
+      final user = (await container.read(authProvider.future))!;
+      final notifier = container.read(authProvider.notifier);
+
+      final signOut = notifier.logout();
+      final update = notifier.updateUser(
+        user,
+        token: 'replacement',
+        session: AuthSessionService.instance.session,
+      );
+      final stored = TokenStorageService().getToken();
+
+      expect(await stored, isNot('replacement'));
+      await update;
+      await signOut;
+      await _expectDeviceCleared();
+    });
+  });
 
   group('logout', () {
     test('clears the whole session and ends signed out', () async {

@@ -4,6 +4,8 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../artisan_profile/domain/models/artisan_profile.dart';
 import '../../../services/presentation/providers/services_provider.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/providers/auth_provider.dart';
+import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/text/text_widgets.dart';
 import '../../../../core/widgets/cards/service_card.dart';
 import '../providers/profile_actions_provider.dart';
@@ -47,7 +49,11 @@ class _ArtisanProfileEditPageState
   void initState() {
     super.initState();
     _fullNameController = TextEditingController(text: widget.profile.fullName);
-    _phoneController = TextEditingController(text: widget.phoneNumber ?? '');
+    _phoneController = TextEditingController(
+      text: Validators.isPlaceholderPhone(widget.phoneNumber)
+          ? ''
+          : widget.phoneNumber ?? '',
+    );
     _bioController = TextEditingController(text: widget.profile.bio ?? '');
     _locationController = TextEditingController(
       text: widget.profile.location ?? '',
@@ -131,11 +137,22 @@ class _ArtisanProfileEditPageState
     final years = int.tryParse(_yearsController.text.trim());
     final radiusText = _radiusController.text.trim();
     final radius = double.tryParse(radiusText);
-    final fullName = _fullNameController.text.trim();
+    // A locked name is neither validated nor sent.
+    final fullName = widget.profile.isVerified
+        ? null
+        : _fullNameController.text.trim();
     final phone = _phoneController.text.trim();
 
-    if (fullName.isEmpty) {
-      _showMessage('Full name is required');
+    final identityError =
+        (fullName == null ? null : Validators.fullName(fullName)) ??
+        Validators.editablePhone(
+          phone,
+          hasNumber:
+              widget.phoneNumber != null &&
+              !Validators.isPlaceholderPhone(widget.phoneNumber),
+        );
+    if (identityError != null) {
+      _showMessage(identityError);
       return;
     }
 
@@ -162,9 +179,7 @@ class _ArtisanProfileEditPageState
           .updateArtisanProfile(
             fullName: fullName,
             phoneNumber: phone.isEmpty ? null : phone,
-            bio: _bioController.text.trim().isEmpty
-                ? null
-                : _bioController.text.trim(),
+            bio: _bioController.text.trim(),
             locationAddress: _locationController.text.trim().isEmpty
                 ? null
                 : _locationController.text.trim(),
@@ -177,6 +192,18 @@ class _ArtisanProfileEditPageState
             updateServiceRadius: radiusText != _initialRadiusText,
             serviceRadiusKm: radius,
           );
+      final user = ref.read(authProvider).value;
+      if (user != null) {
+        await ref
+            .read(authProvider.notifier)
+            .updateUser(
+              user.copyWith(
+                fullName: fullName,
+                phoneNumber: phone.isEmpty ? null : phone,
+                bio: _bioController.text.trim(),
+              ),
+            );
+      }
       await ref
           .read(profileRemoteDataSourceProvider)
           .updateMyArtisanServices(_selectedServiceIds.toList());
@@ -283,7 +310,14 @@ class _ArtisanProfileEditPageState
         padding: EdgeInsets.all(16.r),
         child: Column(
           children: [
-            _field('Full name', _fullNameController),
+            _field(
+              'Full name',
+              _fullNameController,
+              readOnly: widget.profile.isVerified,
+              helperText: widget.profile.isVerified
+                  ? 'Contact support to change your name'
+                  : null,
+            ),
             _field(
               'Phone number',
               _phoneController,
@@ -463,11 +497,13 @@ class _ArtisanProfileEditPageState
     int maxLines = 1,
     TextInputType keyboard = TextInputType.text,
     String? helperText,
+    bool readOnly = false,
   }) {
     return Padding(
       padding: EdgeInsets.only(bottom: 12.h),
       child: TextField(
         controller: controller,
+        readOnly: readOnly,
         maxLines: maxLines,
         keyboardType: keyboard,
         decoration: InputDecoration(
