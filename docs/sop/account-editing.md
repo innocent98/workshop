@@ -20,6 +20,7 @@ shown stale and saved back over the new one. There was no email change.
 | Artisan data | `ArtisanProfile` carries `email` and `phoneNumber` from the server |
 | Placeholder phone | Google accounts' generated `g...` number shows as "Not added yet" and is never pre-filled |
 | Session | `authProvider.updateUser(user, token:)` stores the replacement token; `AuthInterceptor` ignores a 401 for a token that has since been replaced |
+| Push | A replacement token re-registers the device, because the change drops the account's push registrations |
 
 ## Decisions
 
@@ -36,5 +37,6 @@ device or simulator, and Google re-authentication was not exercised against Fire
 
 ## Operate / roll back
 
-Deploy the backend first: the change-email screen needs the new endpoints. Rolling the app back
+Built on `feature/booking-flow-gaps`; merge after it. Deploy the backend first: the change-email
+screen needs the new endpoints. Rolling the app back
 needs nothing on the backend.

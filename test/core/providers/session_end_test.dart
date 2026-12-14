@@ -68,9 +68,12 @@ class _FakePush implements PushTokenGateway {
   _FakePush({this.unregisterThrows = false});
   final bool unregisterThrows;
   int unregisterCalls = 0;
+  int syncCalls = 0;
 
   @override
-  Future<void> sync() async {}
+  Future<void> sync() async {
+    syncCalls++;
+  }
 
   @override
   Future<void> unregister() async {
@@ -123,6 +126,23 @@ Future<void> _expectDeviceCleared() async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('a replacement token registers this device for push again, a plain '
+      'profile update does not', () async {
+    await _seedSignedInDevice();
+    final push = _FakePush();
+    final container = _container(backend: _Backend(), push: push);
+    final user = (await container.read(authProvider.future))!;
+    final notifier = container.read(authProvider.notifier);
+    final afterStart = push.syncCalls;
+
+    await notifier.updateUser(user);
+    expect(push.syncCalls, afterStart);
+
+    await notifier.updateUser(user, token: 'replacement');
+    await pumpEventQueue();
+    expect(push.syncCalls, afterStart + 1);
+  });
 
   group('logout', () {
     test('clears the whole session and ends signed out', () async {

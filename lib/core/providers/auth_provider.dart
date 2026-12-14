@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -210,6 +211,9 @@ class AuthNotifier extends AsyncNotifier<User?> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_userKey, jsonEncode(user.toJson()));
     if (ref.mounted) state = AsyncValue.data(user);
+    // The server drops this account's push devices when it replaces a session.
+    // Not awaited: the screen that just saved must not wait on Firebase.
+    if (token != null && ref.mounted) unawaited(_syncPushTokenBestEffort());
   }
 
   /// Check if user is logged in
