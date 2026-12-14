@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
+import '../../../../core/theme/system_ui.dart';
 import '../../../../core/widgets/text/header_text.dart';
 import '../../../../core/widgets/text/body_text.dart';
 import '../../../../core/routes/app_router.dart';
@@ -180,38 +182,41 @@ class _SplashPageState extends ConsumerState<SplashPage>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.primary,
-      body: Center(
-        child: FadeTransition(
-          opacity: _fadeAnimation,
-          child: ScaleTransition(
-            scale: _scaleAnimation,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                // Wrench Icon
-                Icon(Icons.build_rounded, size: 100, color: Colors.white),
-                SizedBox(height: AppSizes.spacingLarge * 1.5),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: AppSystemUi.onDark,
+      child: Scaffold(
+        backgroundColor: AppColors.primary,
+        body: Center(
+          child: FadeTransition(
+            opacity: _fadeAnimation,
+            child: ScaleTransition(
+              scale: _scaleAnimation,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  // Wrench Icon
+                  Icon(Icons.build_rounded, size: 100, color: Colors.white),
+                  SizedBox(height: AppSizes.spacingLarge * 1.5),
 
-                // App Name - Using HeaderText with Bricolage Grotesque
-                HeaderText(
-                  'Workchop',
-                  size: HeaderSize.h1,
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1.5,
-                ),
-                SizedBox(height: AppSizes.spacing),
+                  // App Name - Using HeaderText with Bricolage Grotesque
+                  HeaderText(
+                    'Workchop',
+                    size: HeaderSize.h1,
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1.5,
+                  ),
+                  SizedBox(height: AppSizes.spacing),
 
-                // Tagline - Using BodyText with Poppins
-                BodyText(
-                  'Connecting Artisans & Clients',
-                  size: BodySize.large,
-                  color: Colors.white.withValues(alpha: 0.9),
-                  fontWeight: FontWeight.w300,
-                ),
-              ],
+                  // Tagline - Using BodyText with Poppins
+                  BodyText(
+                    'Connecting Artisans & Clients',
+                    size: BodySize.large,
+                    color: Colors.white.withValues(alpha: 0.9),
+                    fontWeight: FontWeight.w300,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
