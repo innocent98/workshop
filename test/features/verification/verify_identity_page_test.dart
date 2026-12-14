@@ -9,6 +9,7 @@ import 'package:workchop/features/verification/domain/models/dojah_widget_config
 import 'package:workchop/features/verification/domain/models/verification_start.dart';
 import 'package:workchop/features/verification/domain/models/verification_status.dart';
 import 'package:workchop/features/verification/domain/repositories/verification_repository.dart';
+import 'package:workchop/features/verification/domain/verification_poll_policy.dart';
 import 'package:workchop/features/verification/presentation/pages/verify_identity_page.dart';
 import 'package:workchop/features/verification/presentation/providers/verification_provider.dart';
 
@@ -149,5 +150,79 @@ void main() {
     expect(find.text('No attempts left for now'), findsOneWidget);
     expect(find.text('Try again'), findsNothing);
     expect(find.text('Verify with Dojah'), findsNothing);
+  });
+
+  const pending = ArtisanVerification(
+    status: VerificationStatus.pending,
+    attemptsUsed: 1,
+    attemptsRemaining: 4,
+  );
+
+  Future<void> tapStartAgain(WidgetTester tester) async {
+    await tester.ensureVisible(find.text('Start again'));
+    await tester.pump();
+    await tester.tap(find.text('Start again'));
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+
+  testWidgets('pending: Start again asks first, then starts a new attempt', (
+    tester,
+  ) async {
+    final (repo, launcher) = await _pumpPage(tester, pending);
+
+    await tapStartAgain(tester);
+    expect(find.textContaining('uses one attempt'), findsOneWidget);
+    expect(repo.startCalls, 0);
+
+    await tester.tap(find.widgetWithText(TextButton, 'Yes, start again'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+
+    expect(repo.startCalls, 1);
+    expect(launcher.launches, 1);
+    // The widget was closed again, and the page says so.
+    expect(find.textContaining('has been used'), findsOneWidget);
+  });
+
+  testWidgets('pending: keeping the current attempt starts nothing', (
+    tester,
+  ) async {
+    final (repo, _) = await _pumpPage(tester, pending);
+
+    await tapStartAgain(tester);
+    await tester.tap(find.widgetWithText(TextButton, 'Keep waiting'));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(repo.startCalls, 0);
+  });
+
+  testWidgets('pending: no Start again once the attempts are used up', (
+    tester,
+  ) async {
+    await _pumpPage(
+      tester,
+      const ArtisanVerification(
+        status: VerificationStatus.pending,
+        attemptsUsed: 5,
+        attemptsRemaining: 0,
+      ),
+    );
+
+    expect(find.text('Start again'), findsNothing);
+  });
+
+  testWidgets('pending: after polling stops, nothing claims it is running', (
+    tester,
+  ) async {
+    await _pumpPage(tester, pending);
+    for (var i = 0; i <= VerificationPollPolicy.maxPolls; i++) {
+      await tester.pump(VerificationPollPolicy.interval);
+    }
+    await tester.pump();
+
+    expect(find.text('No result yet'), findsOneWidget);
+    expect(find.textContaining('keep running'), findsNothing);
+    expect(find.text('Check again'), findsOneWidget);
+    expect(find.text('Start again'), findsOneWidget);
   });
 }

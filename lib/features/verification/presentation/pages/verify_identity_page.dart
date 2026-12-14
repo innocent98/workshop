@@ -108,17 +108,20 @@ class _VerifyIdentityPageState extends ConsumerState<VerifyIdentityPage>
       _setPollingStopped(true);
       return;
     }
-    _pollTimer = Timer(delay, () async {
+    late final Timer timer;
+    timer = Timer(delay, () async {
       _pollCount++;
       try {
         await ref.read(verificationStatusProvider.notifier).fetchQuietly();
       } catch (_) {
         // Transient: try again on the next tick until the budget is spent.
       }
-      if (!mounted) return;
+      // Polling may have been stopped or restarted while this one was waiting.
+      if (!mounted || _pollTimer != timer) return;
       final status = ref.read(verificationStatusProvider).value?.status;
       if (status == VerificationStatus.pending) _schedulePoll();
     });
+    _pollTimer = timer;
   }
 
   void _setPollingStopped(bool value) {
@@ -151,6 +154,40 @@ class _VerifyIdentityPageState extends ConsumerState<VerifyIdentityPage>
 
   Future<void> _startVerification() async {
     await ref.read(verificationFlowProvider.notifier).verify(context);
+  }
+
+  /// Abandons the pending attempt for a new one. The backend supersedes the old
+  /// attempt on `start`, which also counts against the attempt limit.
+  Future<void> _startAgain(int attemptsRemaining) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Start verification again?'),
+        content: Text(
+          'This replaces your current attempt and uses one attempt '
+          '($attemptsRemaining left). If you already sent your details, wait '
+          'for the result instead.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Keep waiting'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Yes, start again'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    _stopPolling();
+    await _startVerification();
+    if (!mounted) return;
+    // The status usually stays pending, so the listener will not restart this.
+    final status = ref.read(verificationStatusProvider).value?.status;
+    if (status == VerificationStatus.pending) _startPolling();
   }
 
   void _showSnack(String message) {
@@ -209,10 +246,19 @@ class _VerifyIdentityPageState extends ConsumerState<VerifyIdentityPage>
         onDone: () => context.pop(),
       );
     } else if (verification.status == VerificationStatus.pending) {
-      body = VerificationPendingView(
-        pollingStopped: _pollingStopped,
-        isChecking: _isChecking,
-        onCheckAgain: _checkAgain,
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          VerificationPendingView(
+            pollingStopped: _pollingStopped,
+            isChecking: _isChecking,
+            onCheckAgain: _checkAgain,
+            onStartAgain: verification.attemptsRemaining > 0
+                ? () => _startAgain(verification.attemptsRemaining)
+                : null,
+          ),
+          ..._flowBanners(flow),
+        ],
       );
     } else if (verification.isLockedOut) {
       body = VerificationLockedOutView(verification: verification);
@@ -231,6 +277,33 @@ class _VerifyIdentityPageState extends ConsumerState<VerifyIdentityPage>
       ),
     );
   }
+
+  /// What the last start attempt had to say (closed early, denied, failed).
+  List<Widget> _flowBanners(VerificationFlowState flow) => [
+    if (flow.notice != null) ...[
+      SizedBox(height: 16.h),
+      _Banner(message: flow.notice!, isError: false),
+    ],
+    if (flow.message != null) ...[
+      SizedBox(height: 16.h),
+      _Banner(message: flow.message!, isError: true),
+      if (flow.needsSettings) ...[
+        SizedBox(height: 8.h),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            onPressed: openAppSettings,
+            child: BodyText(
+              'Open settings',
+              size: BodySize.medium,
+              color: AppColors.primary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    ],
+  ];
 
   Widget _buildStart(
     ArtisanVerification verification,
@@ -261,29 +334,7 @@ class _VerifyIdentityPageState extends ConsumerState<VerifyIdentityPage>
           SizedBox(height: 20.h),
         ],
         const _TrustNote(),
-        if (flow.notice != null) ...[
-          SizedBox(height: 16.h),
-          _Banner(message: flow.notice!, isError: false),
-        ],
-        if (flow.message != null) ...[
-          SizedBox(height: 16.h),
-          _Banner(message: flow.message!, isError: true),
-          if (flow.needsSettings) ...[
-            SizedBox(height: 8.h),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: openAppSettings,
-                child: BodyText(
-                  'Open settings',
-                  size: BodySize.medium,
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ],
+        ..._flowBanners(flow),
         SizedBox(height: 24.h),
         SizedBox(
           height: 48.h,

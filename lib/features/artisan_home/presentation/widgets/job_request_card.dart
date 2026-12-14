@@ -247,7 +247,7 @@ class JobRequestCard extends StatelessWidget {
     if (booking.agreedAmount != null) {
       return formatNaira(booking.agreedAmount!);
     }
-    return '${formatNaira(booking.budgetMin)} - ${formatNaira(booking.budgetMax)}';
+    return formatBudget(booking.budgetMin, booking.budgetMax);
   }
 
   String _formatDateTime(DateTime dateTime) {

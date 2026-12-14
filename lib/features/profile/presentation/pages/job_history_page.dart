@@ -188,7 +188,8 @@ class _JobHistoryPageState extends ConsumerState<JobHistoryPage> {
           ),
           SizedBox(height: 4.h),
           BodyText(
-            'Amount: ${formatNaira(amount)}',
+            // Nothing agreed and no budget: there is no amount to show.
+            amount > 0 ? 'Amount: ${formatNaira(amount)}' : 'No budget given',
             size: BodySize.small,
             color: AppColors.textPrimary,
             fontWeight: FontWeight.w600,

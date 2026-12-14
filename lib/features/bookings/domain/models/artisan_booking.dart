@@ -35,6 +35,23 @@ ArtisanBookingStatus artisanBookingStatusFromApi(String value) {
   }
 }
 
+/// What tapping Accept on a pending booking should do, given that the backend
+/// only takes an amount inside the client's range unless a price was
+/// negotiated.
+enum AcceptStep {
+  /// Ask the artisan for an amount inside the range.
+  askAmount,
+
+  /// The client countered or agreed: accept at that price.
+  useOffer,
+
+  /// No range to pick from, so a price has to be negotiated first.
+  negotiate,
+
+  /// No range, and the artisan's offer is still unanswered.
+  awaitClient,
+}
+
 class ArtisanBooking {
   final int id;
   final String bookingReference;
@@ -139,6 +156,21 @@ class ArtisanBooking {
     required this.createdAt,
     required this.updatedAt,
   });
+
+  /// False when the client chose "Ignore Budget", which sends 0 - 0.
+  bool get hasBudget => budgetMax > 0;
+
+  AcceptStep get acceptStep {
+    final offerStands =
+        negotiatedAmount != null &&
+        (negotiationStatus == 'pending_artisan' ||
+            negotiationStatus == 'agreed');
+    if (offerStands) return AcceptStep.useOffer;
+    if (hasBudget) return AcceptStep.askAmount;
+    return negotiationStatus == 'pending_client'
+        ? AcceptStep.awaitClient
+        : AcceptStep.negotiate;
+  }
 
   bool get isUpcoming =>
       status == ArtisanBookingStatus.pending ||

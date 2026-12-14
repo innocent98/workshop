@@ -38,7 +38,8 @@ class PrimaryButton extends StatelessWidget {
                     Icon(icon, size: AppSizes.iconSmall),
                     SizedBox(width: AppSizes.spacingSmall),
                   ],
-                  Text(label),
+                  // Long labels shrink instead of overflowing the button.
+                  Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
                 ],
               ),
       ),

@@ -25,126 +25,133 @@ class _EarningsPageState extends ConsumerState<EarningsPage> {
 
     return Scaffold(
       backgroundColor: Colors.white,
-      body: RefreshIndicator(
-        onRefresh: _refreshWallet,
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.all(16.r),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(height: 12.h),
-              BodyText(
-                'Earnings',
-                size: BodySize.large,
-                fontWeight: FontWeight.w500,
-              ),
-              SizedBox(height: 16.h),
-              balanceState.when(
-                data: (balance) => _buildBalanceCard(balance),
-                loading: () => _buildLoadingBlock(height: 190.h),
-                error: (error, _) => _buildErrorBlock(
-                  message: userMessage(error),
-                  onRetry: _refreshWallet,
+      // A tab with no app bar, so it has to keep clear of the status bar.
+      body: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
+          onRefresh: _refreshWallet,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.all(16.r),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(height: 12.h),
+                BodyText(
+                  'Earnings',
+                  size: BodySize.large,
+                  fontWeight: FontWeight.w500,
                 ),
-              ),
-              SizedBox(height: 16.h),
-              Container(
-                width: double.infinity,
-                padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8F4F2),
-                  borderRadius: BorderRadius.circular(14.r),
-                ),
-                child: BodyText(
-                  'Workchop deducts a 10% service fee from each completed job before funds become available to you.',
-                  size: BodySize.small,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              SizedBox(height: 16.h),
-              balanceState.when(
-                data: (balance) => Row(
-                  children: [
-                    _buildSmallStatCard(
-                      'Total Earnings (All)',
-                      _money(balance.totalEarned + balance.pendingRelease),
-                    ),
-                    SizedBox(width: 16.w),
-                    _buildSmallStatCard(
-                      'Withdrawn',
-                      _money(balance.totalEarned),
-                    ),
-                  ],
-                ),
-                loading: () => Row(
-                  children: [
-                    Expanded(child: _buildLoadingBlock(height: 100.h)),
-                    SizedBox(width: 16.w),
-                    Expanded(child: _buildLoadingBlock(height: 100.h)),
-                  ],
-                ),
-                error: (error, _) => Row(
-                  children: [
-                    _buildSmallStatCard('Total Earnings (All)', '--'),
-                    SizedBox(width: 16.w),
-                    _buildSmallStatCard('Withdrawn', '--'),
-                  ],
-                ),
-              ),
-              SizedBox(height: 12.h),
-              statsState.when(
-                data: (stats) => BodyText(
-                  'Transactions: ${stats.totalTransactions} | Avg job value: ${_money(stats.averageJobValue)}',
-                  size: BodySize.small,
-                  color: AppColors.textSecondary,
-                ),
-                loading: () => const SizedBox.shrink(),
-                error: (error, stackTrace) => const SizedBox.shrink(),
-              ),
-              SizedBox(height: 24.h),
-              _buildPayoutMethodCard(),
-              SizedBox(height: 32.h),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  BodyText(
-                    'Recent Activity',
-                    size: BodySize.medium,
-                    fontWeight: FontWeight.w500,
+                SizedBox(height: 16.h),
+                balanceState.when(
+                  data: (balance) => _buildBalanceCard(balance),
+                  loading: () => _buildLoadingBlock(height: 190.h),
+                  error: (error, _) => _buildErrorBlock(
+                    message: userMessage(error),
+                    onRetry: _refreshWallet,
                   ),
-                  GestureDetector(
-                    onTap: _refreshWallet,
-                    child: BodyText(
-                      'Refresh',
-                      size: BodySize.small,
-                      color: AppColors.textSecondary,
-                    ),
+                ),
+                SizedBox(height: 16.h),
+                Container(
+                  width: double.infinity,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 14.w,
+                    vertical: 10.h,
                   ),
-                ],
-              ),
-              SizedBox(height: 16.h),
-              activityState.when(
-                data: (items) {
-                  if (items.isEmpty) {
-                    return _buildEmptyActivity();
-                  }
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8F4F2),
+                    borderRadius: BorderRadius.circular(14.r),
+                  ),
+                  child: BodyText(
+                    'Workchop deducts a 10% service fee from each completed job before funds become available to you.',
+                    size: BodySize.small,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                SizedBox(height: 16.h),
+                balanceState.when(
+                  data: (balance) => Row(
+                    children: [
+                      _buildSmallStatCard(
+                        'Total Earnings (All)',
+                        _money(balance.totalEarned + balance.pendingRelease),
+                      ),
+                      SizedBox(width: 16.w),
+                      _buildSmallStatCard(
+                        'Withdrawn',
+                        _money(balance.totalEarned),
+                      ),
+                    ],
+                  ),
+                  loading: () => Row(
+                    children: [
+                      Expanded(child: _buildLoadingBlock(height: 100.h)),
+                      SizedBox(width: 16.w),
+                      Expanded(child: _buildLoadingBlock(height: 100.h)),
+                    ],
+                  ),
+                  error: (error, _) => Row(
+                    children: [
+                      _buildSmallStatCard('Total Earnings (All)', '--'),
+                      SizedBox(width: 16.w),
+                      _buildSmallStatCard('Withdrawn', '--'),
+                    ],
+                  ),
+                ),
+                SizedBox(height: 12.h),
+                statsState.when(
+                  data: (stats) => BodyText(
+                    'Transactions: ${stats.totalTransactions} | Avg job value: ${_money(stats.averageJobValue)}',
+                    size: BodySize.small,
+                    color: AppColors.textSecondary,
+                  ),
+                  loading: () => const SizedBox.shrink(),
+                  error: (error, stackTrace) => const SizedBox.shrink(),
+                ),
+                SizedBox(height: 24.h),
+                _buildPayoutMethodCard(),
+                SizedBox(height: 32.h),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    BodyText(
+                      'Recent Activity',
+                      size: BodySize.medium,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    GestureDetector(
+                      onTap: _refreshWallet,
+                      child: BodyText(
+                        'Refresh',
+                        size: BodySize.small,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+                SizedBox(height: 16.h),
+                activityState.when(
+                  data: (items) {
+                    if (items.isEmpty) {
+                      return _buildEmptyActivity();
+                    }
 
-                  return Column(
-                    children: items
-                        .take(10)
-                        .map((item) => _buildActivityItem(item))
-                        .toList(),
-                  );
-                },
-                loading: () => const Center(child: LoadingIndicator()),
-                error: (error, _) => _buildErrorBlock(
-                  message: userMessage(error),
-                  onRetry: _refreshWallet,
+                    return Column(
+                      children: items
+                          .take(10)
+                          .map((item) => _buildActivityItem(item))
+                          .toList(),
+                    );
+                  },
+                  loading: () => const Center(child: LoadingIndicator()),
+                  error: (error, _) => _buildErrorBlock(
+                    message: userMessage(error),
+                    onRetry: _refreshWallet,
+                  ),
                 ),
-              ),
-              SizedBox(height: 20.h),
-            ],
+                SizedBox(height: 20.h),
+              ],
+            ),
           ),
         ),
       ),

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/widgets/text/text_widgets.dart';
 import '../../../../core/widgets/buttons/primary_button.dart';
+import '../../../../core/widgets/inputs/otp_code_field.dart';
 import '../../../../core/routes/app_router.dart';
 import '../../../../core/providers/registration_provider.dart';
 import '../../../../core/network/api_exception.dart';
@@ -22,11 +22,7 @@ class PhoneVerificationPage extends ConsumerStatefulWidget {
 }
 
 class _PhoneVerificationPageState extends ConsumerState<PhoneVerificationPage> {
-  final List<TextEditingController> _controllers = List.generate(
-    6,
-    (index) => TextEditingController(),
-  );
-  final List<FocusNode> _focusNodes = List.generate(6, (index) => FocusNode());
+  final _codeController = TextEditingController();
   bool _isLoading = false;
   bool _isResending = false;
 
@@ -34,7 +30,6 @@ class _PhoneVerificationPageState extends ConsumerState<PhoneVerificationPage> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _focusNodes[0].requestFocus();
       _sendOtp();
     });
   }
@@ -64,33 +59,12 @@ class _PhoneVerificationPageState extends ConsumerState<PhoneVerificationPage> {
 
   @override
   void dispose() {
-    for (var controller in _controllers) {
-      controller.dispose();
-    }
-    for (var node in _focusNodes) {
-      node.dispose();
-    }
+    _codeController.dispose();
     super.dispose();
   }
 
-  void _onDigitEntered(int index, String value) {
-    if (value.isNotEmpty && index < 5) {
-      _focusNodes[index + 1].requestFocus();
-    }
-  }
-
-  void _onBackspace(int index) {
-    if (index > 0) {
-      _focusNodes[index - 1].requestFocus();
-    }
-  }
-
-  String _getOtpCode() {
-    return _controllers.map((c) => c.text).join();
-  }
-
   Future<void> _handleVerify() async {
-    final code = _getOtpCode();
+    final code = _codeController.text;
     if (code.length == 6) {
       setState(() => _isLoading = true);
 
@@ -224,18 +198,7 @@ class _PhoneVerificationPageState extends ConsumerState<PhoneVerificationPage> {
                     ),
                     SizedBox(height: 40.h),
 
-                    // OTP Input Boxes
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: List.generate(6, (index) {
-                        return _OTPBox(
-                          controller: _controllers[index],
-                          focusNode: _focusNodes[index],
-                          onChanged: (value) => _onDigitEntered(index, value),
-                          onBackspace: () => _onBackspace(index),
-                        );
-                      }),
-                    ),
+                    OtpCodeField(controller: _codeController),
                     SizedBox(height: 32.h),
                   ],
                 ),
@@ -267,94 +230,6 @@ class _PhoneVerificationPageState extends ConsumerState<PhoneVerificationPage> {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _OTPBox extends StatefulWidget {
-  final TextEditingController controller;
-  final FocusNode focusNode;
-  final Function(String) onChanged;
-  final VoidCallback onBackspace;
-
-  const _OTPBox({
-    required this.controller,
-    required this.focusNode,
-    required this.onChanged,
-    required this.onBackspace,
-  });
-
-  @override
-  State<_OTPBox> createState() => _OTPBoxState();
-}
-
-class _OTPBoxState extends State<_OTPBox> {
-  bool _isFocused = false;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.focusNode.addListener(() {
-      setState(() {
-        _isFocused = widget.focusNode.hasFocus;
-      });
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 48.w,
-      height: 56.h,
-      decoration: BoxDecoration(
-        color: _isFocused || widget.controller.text.isNotEmpty
-            ? const Color(0xFFE0F2F1)
-            : const Color(0xFFF5F5F5),
-        borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(
-          color: _isFocused || widget.controller.text.isNotEmpty
-              ? Colors.transparent
-              : Colors.transparent,
-          width: 2,
-        ),
-      ),
-      child: Focus(
-        onKeyEvent: (node, event) {
-          if (event is KeyDownEvent &&
-              event.logicalKey == LogicalKeyboardKey.backspace &&
-              widget.controller.text.isEmpty) {
-            widget.onBackspace();
-            return KeyEventResult.handled;
-          }
-          return KeyEventResult.ignored;
-        },
-        child: TextFormField(
-          controller: widget.controller,
-          focusNode: widget.focusNode,
-          keyboardType: TextInputType.number,
-          textAlign: TextAlign.center,
-          maxLength: 1,
-          style: TextStyle(
-            fontSize: 24.sp,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
-          ),
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: const InputDecoration(
-            counterText: '',
-            border: InputBorder.none,
-            contentPadding: EdgeInsets.zero,
-          ),
-          onChanged: (value) {
-            if (value.isEmpty) {
-              widget.onBackspace();
-              return;
-            }
-            widget.onChanged(value);
-          },
-          onEditingComplete: () {},
         ),
       ),
     );

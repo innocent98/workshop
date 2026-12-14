@@ -15,6 +15,7 @@ import '../widgets/artisan_job_card.dart';
 import '../../../../core/network/dio_error_mapper.dart';
 import '../../../../core/widgets/common/error_state.dart';
 import '../../../../core/utils/money_format.dart';
+import '../widgets/negotiation_dialog.dart';
 
 class ArtisanJobsPage extends ConsumerStatefulWidget {
   const ArtisanJobsPage({super.key});
@@ -422,23 +423,26 @@ class _ArtisanJobsPageState extends ConsumerState<ArtisanJobsPage> {
 
   Future<void> _onAcceptPressed(ArtisanBooking booking) async {
     double? agreedAmount;
-    final negotiationDriven =
-        booking.negotiatedAmount != null &&
-        (booking.negotiationStatus == 'pending_artisan' ||
-            booking.negotiationStatus == 'agreed');
-    if (negotiationDriven) {
-      agreedAmount = booking.negotiatedAmount;
-    } else {
-      agreedAmount = await _showAmountInputDialog(booking);
-      if (agreedAmount == null) {
+    switch (booking.acceptStep) {
+      case AcceptStep.useOffer:
+        agreedAmount = booking.negotiatedAmount;
+      case AcceptStep.askAmount:
+        agreedAmount = await _showAmountInputDialog(booking);
+      case AcceptStep.negotiate:
+        await negotiatePrice(context, ref, booking);
         return;
-      }
+      case AcceptStep.awaitClient:
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text(awaitingClientOfferMessage)),
+        );
+        return;
     }
+    if (agreedAmount == null) return;
 
     try {
       await ref
           .read(artisanBookingsProvider.notifier)
-          .acceptBooking(bookingId: booking.id, agreedAmount: agreedAmount!);
+          .acceptBooking(bookingId: booking.id, agreedAmount: agreedAmount);
 
       if (!mounted) {
         return;
@@ -574,7 +578,7 @@ class _ArtisanJobsPageState extends ConsumerState<ArtisanJobsPage> {
   }
 
   String _formatBudget(ArtisanBooking booking) {
-    return '${formatNaira(booking.budgetMin)} - ${formatNaira(booking.budgetMax)}';
+    return formatBudget(booking.budgetMin, booking.budgetMax);
   }
 
   String _formatAgreedAmount(ArtisanBooking booking) {

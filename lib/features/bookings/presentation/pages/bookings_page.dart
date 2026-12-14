@@ -942,7 +942,7 @@ class _BookingDetailSheet extends StatelessWidget {
               BodyText('Address: ${booking.jobAddress}', size: BodySize.small),
               SizedBox(height: 4.h),
               BodyText(
-                'Budget: ${_money(booking.budgetMin)} - ${_money(booking.budgetMax)}',
+                'Budget: ${formatBudget(booking.budgetMin, booking.budgetMax)}',
                 size: BodySize.small,
               ),
               if (booking.negotiatedAmount != null) ...[

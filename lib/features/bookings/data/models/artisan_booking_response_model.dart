@@ -133,7 +133,7 @@ class ArtisanBookingResponseModel {
       serviceName: json['service_name'] as String?,
       serviceImage: json['service_image'] as String?,
       jobDescription: json['job_description'] as String?,
-      jobDate: DateTime.parse(json['job_date'] as String),
+      jobDate: DateTime.parse(json['job_date'] as String).toLocal(),
       jobAddress: json['job_address'] as String,
       jobLatitude: parseDouble(json['job_latitude']),
       jobLongitude: parseDouble(json['job_longitude']),

@@ -285,7 +285,7 @@ class _WalletEarningItemModel {
       status: json['status'] as String? ?? '',
       customerName: json['customer_name'] as String? ?? 'Unknown',
       serviceName: json['service_name'] as String?,
-      jobDate: DateTime.parse(json['job_date'] as String),
+      jobDate: DateTime.parse(json['job_date'] as String).toLocal(),
       paidAt: json['paid_at'] != null
           ? DateTime.parse(json['paid_at'] as String)
           : null,
