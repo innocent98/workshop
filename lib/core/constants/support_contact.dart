@@ -1,5 +1,5 @@
 /// The single source of truth for how users reach Workchop support.
-/// Change the number here and every call/WhatsApp entry point follows.
+/// Change them here and every call, WhatsApp and email entry point follows.
 class SupportContact {
   const SupportContact._();
 
@@ -11,4 +11,6 @@ class SupportContact {
 
   /// Digits only (no `+`), as `wa.me/<number>` expects.
   static const String whatsappNumber = '2347042685209';
+
+  static const String email = 'support@workchop.app';
 }
