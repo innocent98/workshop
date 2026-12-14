@@ -22,6 +22,7 @@ const _placeholder = 'g0123456789';
 
 class _FakeAuth extends AuthNotifier {
   User? saved;
+  String? savedToken;
 
   @override
   Future<User?> build() async => const User(
@@ -36,6 +37,7 @@ class _FakeAuth extends AuthNotifier {
   @override
   Future<void> updateUser(User user, {String? token}) async {
     saved = user;
+    savedToken = token;
     state = AsyncValue.data(user);
   }
 }
@@ -151,5 +153,111 @@ void main() {
     expect(body['bio'], '');
     expect(body.containsKey('phone_number'), isFalse);
     expect(auth.saved?.fullName, 'Test Artisan');
+  });
+
+  testWidgets('a verified artisan cannot edit the name, only the rest', (
+    tester,
+  ) async {
+    FakeHttpAdapter? adapter;
+    final source = ProfileRemoteDataSource(
+      dio: fakeDio((o) async {
+        if (o.path.endsWith('/services') && o.method == 'GET') {
+          return jsonResponse([
+            {'id': 1, 'name': 'Plumbing'},
+          ]);
+        }
+        return jsonResponse({});
+      }, adapter: (a) => adapter = a),
+    );
+    final auth = _FakeAuth();
+
+    await _pump(
+      tester,
+      const ArtisanProfileEditPage(
+        profile: ArtisanProfile(
+          id: 'user-1',
+          // Too short to pass validation: a locked name must not block saving.
+          fullName: 'A',
+          isVerified: true,
+          availabilityStatus: AvailabilityStatus.available,
+          totalJobsCompleted: 0,
+          averageRating: 0,
+        ),
+      ),
+      overrides: [
+        authProvider.overrideWith(() => auth),
+        profileRemoteDataSourceProvider.overrideWithValue(source),
+        servicesProvider.overrideWith((ref) async => []),
+        serviceCategoriesProvider.overrideWith((ref) async => []),
+      ],
+    );
+
+    final name = tester.widget<TextField>(find.widgetWithText(TextField, 'A'));
+    expect(name.readOnly, isTrue);
+    expect(find.text('Contact support to change your name'), findsOneWidget);
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    final update = adapter!.requests.firstWhere(
+      (r) => r.method == 'PUT' && r.path == '/profiles/artisans/me',
+    );
+    expect((update.data as Map).containsKey('full_name'), isFalse);
+    // The cached name is left as it was.
+    expect(auth.saved?.fullName, 'Test User');
+  });
+
+  testWidgets('changing the password keeps this device signed in', (
+    tester,
+  ) async {
+    final source = ProfileRemoteDataSource(
+      dio: fakeDio(
+        (o) async => jsonResponse({
+          'success': true,
+          'message': 'Password changed successfully',
+          'token': 'replacement-token',
+        }),
+      ),
+    );
+    final auth = _FakeAuth();
+
+    await _pump(
+      tester,
+      const ProfilePage(),
+      overrides: [
+        authProvider.overrideWith(() => auth),
+        profileRemoteDataSourceProvider.overrideWithValue(source),
+        clientProfileProvider.overrideWith(
+          (ref) async => ClientProfile(
+            id: 'user-1',
+            fullName: 'Test User',
+            email: 'a@example.invalid',
+            phoneNumber: '08000000000',
+            isEmailVerified: true,
+            isActive: true,
+            createdAt: DateTime(2026),
+          ),
+        ),
+      ],
+    );
+
+    await tester.ensureVisible(find.text('Change Password'));
+    await tester.tap(find.text('Change Password'));
+    await tester.pumpAndSettle();
+    for (final (label, value) in [
+      ('Current password', 'First-password-1'),
+      ('New password', 'Another-password-3'),
+      ('Confirm new password', 'Another-password-3'),
+    ]) {
+      await tester.enterText(find.widgetWithText(TextField, label), value);
+    }
+    await tester.tap(find.text('Update'));
+    await tester.pumpAndSettle();
+
+    expect(auth.savedToken, 'replacement-token');
+    expect(
+      find.text('Password changed. Your other devices were signed out.'),
+      findsOneWidget,
+    );
   });
 }

@@ -97,7 +97,11 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
     if (changed == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Password changed successfully')),
+        const SnackBar(
+          content: Text(
+            'Password changed. Your other devices were signed out.',
+          ),
+        ),
       );
     }
   }
@@ -855,13 +859,17 @@ class _ChangePasswordDialogState extends ConsumerState<_ChangePasswordDialog> {
 
     setState(() => _isSubmitting = true);
     try {
-      await ref
+      final token = await ref
           .read(profileRemoteDataSourceProvider)
           .changePassword(
             currentPassword: current,
             newPassword: next,
             confirmPassword: confirm,
           );
+      final user = ref.read(authProvider).value;
+      if (token != null && user != null) {
+        await ref.read(authProvider.notifier).updateUser(user, token: token);
+      }
       if (mounted) {
         Navigator.of(context).pop(true);
       }

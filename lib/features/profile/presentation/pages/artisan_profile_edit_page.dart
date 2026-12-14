@@ -137,11 +137,14 @@ class _ArtisanProfileEditPageState
     final years = int.tryParse(_yearsController.text.trim());
     final radiusText = _radiusController.text.trim();
     final radius = double.tryParse(radiusText);
-    final fullName = _fullNameController.text.trim();
+    // A locked name is neither validated nor sent.
+    final fullName = widget.profile.isVerified
+        ? null
+        : _fullNameController.text.trim();
     final phone = _phoneController.text.trim();
 
     final identityError =
-        Validators.fullName(fullName) ??
+        (fullName == null ? null : Validators.fullName(fullName)) ??
         Validators.editablePhone(
           phone,
           hasNumber:
@@ -307,7 +310,14 @@ class _ArtisanProfileEditPageState
         padding: EdgeInsets.all(16.r),
         child: Column(
           children: [
-            _field('Full name', _fullNameController),
+            _field(
+              'Full name',
+              _fullNameController,
+              readOnly: widget.profile.isVerified,
+              helperText: widget.profile.isVerified
+                  ? 'Contact support to change your name'
+                  : null,
+            ),
             _field(
               'Phone number',
               _phoneController,
@@ -487,11 +497,13 @@ class _ArtisanProfileEditPageState
     int maxLines = 1,
     TextInputType keyboard = TextInputType.text,
     String? helperText,
+    bool readOnly = false,
   }) {
     return Padding(
       padding: EdgeInsets.only(bottom: 12.h),
       child: TextField(
         controller: controller,
+        readOnly: readOnly,
         maxLines: maxLines,
         keyboardType: keyboard,
         decoration: InputDecoration(

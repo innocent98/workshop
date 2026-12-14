@@ -21,6 +21,8 @@ shown stale and saved back over the new one. There was no email change.
 | Placeholder phone | Google accounts' generated `g...` number shows as "Not added yet" and is never pre-filled |
 | Session | `authProvider.updateUser(user, token:)` stores the replacement token; `AuthInterceptor` ignores a 401 for a token that has since been replaced |
 | Push | A replacement token re-registers the device, because the change drops the account's push registrations |
+| Change password | The dialog stores the returned token, so this device stays signed in while others are signed out |
+| Name lock | A verified artisan's name is read-only with "Contact support to change your name"; it is neither validated nor sent |
 
 ## Decisions
 

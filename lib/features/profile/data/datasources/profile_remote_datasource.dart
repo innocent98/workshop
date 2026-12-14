@@ -81,13 +81,15 @@ class ProfileRemoteDataSource {
     }
   }
 
-  Future<void> changePassword({
+  /// Changing the password ends every session, so the server answers with a
+  /// replacement token for this one.
+  Future<String?> changePassword({
     required String currentPassword,
     required String newPassword,
     required String confirmPassword,
   }) async {
     try {
-      await _dio.post(
+      final response = await _dio.post(
         '/auth/change-password',
         data: {
           'current_password': currentPassword,
@@ -95,6 +97,7 @@ class ProfileRemoteDataSource {
           'confirm_password': confirmPassword,
         },
       );
+      return (response.data as Map<String, dynamic>)['token'] as String?;
     } on DioException catch (e) {
       throw _mapDioError(e, fallbackMessage: 'Failed to change password');
     }
