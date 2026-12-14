@@ -6,30 +6,31 @@ import '../../domain/repositories/artisan_public_profile_repository.dart';
 import '../../data/repositories/artisan_public_profile_repository_impl.dart';
 
 /// Repository provider
-final artisanPublicProfileRepositoryProvider = Provider<ArtisanPublicProfileRepository>((ref) {
-  return ArtisanPublicProfileRepositoryImpl();
-});
+final artisanPublicProfileRepositoryProvider =
+    Provider<ArtisanPublicProfileRepository>((ref) {
+      return ArtisanPublicProfileRepositoryImpl();
+    });
 
-/// Provider for fetching public profile by artisan ID
-final artisanPublicProfileProvider = FutureProvider.family<ArtisanPublicProfile, String>(
-  (ref, artisanId) async {
-    final repository = ref.watch(artisanPublicProfileRepositoryProvider);
-    return await repository.getPublicProfile(artisanId);
-  },
-);
+/// Provider for fetching public profile by artisan ID. Auto-disposed because
+/// availability changes during a session.
+final artisanPublicProfileProvider = FutureProvider.autoDispose
+    .family<ArtisanPublicProfile, String>((ref, artisanId) async {
+      final repository = ref.watch(artisanPublicProfileRepositoryProvider);
+      return await repository.getPublicProfile(artisanId);
+    });
 
 /// Provider for fetching portfolio by artisan ID
-final artisanPortfolioProvider = FutureProvider.family<List<PortfolioItem>, String>(
-  (ref, artisanId) async {
-    final repository = ref.watch(artisanPublicProfileRepositoryProvider);
-    return await repository.getArtisanPortfolio(artisanId);
-  },
-);
+final artisanPortfolioProvider =
+    FutureProvider.family<List<PortfolioItem>, String>((ref, artisanId) async {
+      final repository = ref.watch(artisanPublicProfileRepositoryProvider);
+      return await repository.getArtisanPortfolio(artisanId);
+    });
 
 /// Provider for fetching reviews by artisan ID
-final artisanReviewsProvider = FutureProvider.family<ReviewsData, String>(
-  (ref, artisanId) async {
-    final repository = ref.watch(artisanPublicProfileRepositoryProvider);
-    return await repository.getArtisanReviews(artisanId);
-  },
-);
+final artisanReviewsProvider = FutureProvider.family<ReviewsData, String>((
+  ref,
+  artisanId,
+) async {
+  final repository = ref.watch(artisanPublicProfileRepositoryProvider);
+  return await repository.getArtisanReviews(artisanId);
+});

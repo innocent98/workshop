@@ -10,22 +10,33 @@ import '../../../../core/widgets/common/response_time_label.dart';
 import '../../../../core/widgets/common/verified_badge.dart';
 import '../../../../core/widgets/text/text_widgets.dart';
 import '../../domain/models/artisan.dart';
+import '../../../search/domain/models/artisan_filters.dart';
 import '../../../search/presentation/providers/all_artisans_provider.dart';
+import '../../../search/presentation/providers/service_location_provider.dart';
+import '../../../search/presentation/widgets/artisan_filter_bar.dart';
+import '../widgets/chosen_location_line.dart';
 import '../../../../core/network/dio_error_mapper.dart';
 
-class AllArtisansPage extends ConsumerWidget {
+class AllArtisansPage extends ConsumerStatefulWidget {
   const AllArtisansPage({super.key});
 
+  @override
+  ConsumerState<AllArtisansPage> createState() => _AllArtisansPageState();
+}
+
+class _AllArtisansPageState extends ConsumerState<AllArtisansPage> {
   static const double _nearbyThresholdKm = 10.0;
 
-  Future<void> _onRefresh(WidgetRef ref) async {
-    ref.invalidate(allArtisansProvider);
-    await ref.read(allArtisansProvider.future);
-  }
+  ArtisanFilters _filters = const ArtisanFilters();
+
+  Future<void> _onRefresh() =>
+      ref.refresh(allArtisansProvider(_filters).future);
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final artisansAsync = ref.watch(allArtisansProvider);
+  Widget build(BuildContext context) {
+    final artisansAsync = ref.watch(allArtisansProvider(_filters));
+    final hasChosenLocation =
+        ref.watch(serviceLocationOverrideProvider) != null;
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -35,127 +46,172 @@ class AllArtisansPage extends ConsumerWidget {
         foregroundColor: AppColors.textPrimary,
         elevation: 0,
       ),
-      body: RefreshIndicator(
-        onRefresh: () => _onRefresh(ref),
-        child: artisansAsync.when(
-          data: (artisans) {
-            if (artisans.isEmpty) {
-              return ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                children: [
-                  SizedBox(height: 180.h),
-                  Padding(
-                    padding: EdgeInsets.all(AppSizes.spacing),
-                    child: const BodyText(
-                      'No artisans found around your location.',
-                      size: BodySize.medium,
-                      color: AppColors.textSecondary,
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ],
-              );
-            }
-
-            final nearby = artisans
-                .where(
-                  (artisan) =>
-                      artisan.distanceKm != null &&
-                      artisan.distanceKm! <= _nearbyThresholdKm,
-                )
-                .toList();
-            final farther = artisans
-                .where(
-                  (artisan) =>
-                      artisan.distanceKm == null ||
-                      artisan.distanceKm! > _nearbyThresholdKm,
-                )
-                .toList();
-
-            return ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(
-                AppSizes.spacing,
-                AppSizes.spacingSmall,
-                AppSizes.spacing,
-                AppSizes.spacingLarge,
-              ),
-              children: [
-                _buildInfoBanner(total: artisans.length, nearby: nearby.length),
-                SizedBox(height: 12.h),
-                if (nearby.isNotEmpty) ...[
-                  _SectionHeader(
-                    title: 'Nearby',
-                    subtitle:
-                        '${nearby.length} within ${_nearbyThresholdKm.toInt()}km',
-                  ),
-                  SizedBox(height: 8.h),
-                  ...nearby.map(
-                    (artisan) => _ArtisanListItem(artisan: artisan),
-                  ),
-                  SizedBox(height: 14.h),
-                ],
-                if (farther.isNotEmpty) ...[
-                  _SectionHeader(
-                    title: 'Farther away',
-                    subtitle: '${farther.length} artisans',
-                  ),
-                  SizedBox(height: 8.h),
-                  ...farther.map(
-                    (artisan) => _ArtisanListItem(artisan: artisan),
-                  ),
-                ],
-              ],
-            );
-          },
-          loading: () => ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            children: const [
-              SizedBox(height: 240),
-              Center(child: CircularProgressIndicator()),
-            ],
+      body: Column(
+        children: [
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: AppSizes.spacing),
+            child: ArtisanFilterBar(
+              filters: _filters,
+              onChanged: (filters) => setState(() => _filters = filters),
+            ),
           ),
-          error: (error, _) => ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            children: [
-              SizedBox(height: 120.h),
-              Padding(
-                padding: EdgeInsets.all(AppSizes.spacing),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
+          if (hasChosenLocation) const ChosenLocationLine(),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: _onRefresh,
+              child: artisansAsync.when(
+                data: (artisans) {
+                  if (artisans.isEmpty) {
+                    return ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: [
+                        SizedBox(height: 180.h),
+                        Padding(
+                          padding: EdgeInsets.all(AppSizes.spacing),
+                          child: BodyText(
+                            _filters.activeCount == 0
+                                ? 'No artisans found around your location.'
+                                : 'No artisans match these filters.',
+                            size: BodySize.medium,
+                            color: AppColors.textSecondary,
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                        if (_filters.activeCount > 0)
+                          Center(
+                            child: TextButton(
+                              onPressed: () => setState(
+                                () => _filters = const ArtisanFilters(),
+                              ),
+                              child: const Text('Clear filters'),
+                            ),
+                          ),
+                      ],
+                    );
+                  }
+
+                  // Grouping by distance would break any other chosen order.
+                  if (_filters.sort != ArtisanSort.nearest) {
+                    return ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: EdgeInsets.fromLTRB(
+                        AppSizes.spacing,
+                        AppSizes.spacingSmall,
+                        AppSizes.spacing,
+                        AppSizes.spacingLarge,
+                      ),
+                      children: [
+                        for (final artisan in artisans)
+                          _ArtisanListItem(artisan: artisan),
+                      ],
+                    );
+                  }
+
+                  final nearby = artisans
+                      .where(
+                        (artisan) =>
+                            artisan.distanceKm != null &&
+                            artisan.distanceKm! <= _nearbyThresholdKm,
+                      )
+                      .toList();
+                  final farther = artisans
+                      .where(
+                        (artisan) =>
+                            artisan.distanceKm == null ||
+                            artisan.distanceKm! > _nearbyThresholdKm,
+                      )
+                      .toList();
+
+                  return ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: EdgeInsets.fromLTRB(
+                      AppSizes.spacing,
+                      AppSizes.spacingSmall,
+                      AppSizes.spacing,
+                      AppSizes.spacingLarge,
+                    ),
+                    children: [
+                      _buildInfoBanner(
+                        total: artisans.length,
+                        nearby: nearby.length,
+                      ),
+                      SizedBox(height: 12.h),
+                      if (nearby.isNotEmpty) ...[
+                        _SectionHeader(
+                          title: 'Nearby',
+                          subtitle:
+                              '${nearby.length} within ${_nearbyThresholdKm.toInt()}km',
+                        ),
+                        SizedBox(height: 8.h),
+                        ...nearby.map(
+                          (artisan) => _ArtisanListItem(artisan: artisan),
+                        ),
+                        SizedBox(height: 14.h),
+                      ],
+                      if (farther.isNotEmpty) ...[
+                        _SectionHeader(
+                          title: 'Farther away',
+                          subtitle: '${farther.length} artisans',
+                        ),
+                        SizedBox(height: 8.h),
+                        ...farther.map(
+                          (artisan) => _ArtisanListItem(artisan: artisan),
+                        ),
+                      ],
+                    ],
+                  );
+                },
+                loading: () => ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  children: const [
+                    SizedBox(height: 240),
+                    Center(child: CircularProgressIndicator()),
+                  ],
+                ),
+                error: (error, _) => ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
                   children: [
-                    Icon(
-                      Icons.error_outline,
-                      color: AppColors.error,
-                      size: 40.r,
-                    ),
-                    SizedBox(height: 10.h),
-                    BodyText(
-                      'Failed to load artisans',
-                      size: BodySize.medium,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.error,
-                    ),
-                    SizedBox(height: 6.h),
-                    BodyText(
-                      userMessage(error),
-                      size: BodySize.small,
-                      color: AppColors.textSecondary,
-                      textAlign: TextAlign.center,
-                    ),
-                    SizedBox(height: 12.h),
-                    TextButton(
-                      onPressed: () {
-                        ref.invalidate(allArtisansProvider);
-                      },
-                      child: const Text('Retry'),
+                    SizedBox(height: 120.h),
+                    Padding(
+                      padding: EdgeInsets.all(AppSizes.spacing),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.error_outline,
+                            color: AppColors.error,
+                            size: 40.r,
+                          ),
+                          SizedBox(height: 10.h),
+                          BodyText(
+                            'Failed to load artisans',
+                            size: BodySize.medium,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.error,
+                          ),
+                          SizedBox(height: 6.h),
+                          BodyText(
+                            userMessage(error),
+                            size: BodySize.small,
+                            color: AppColors.textSecondary,
+                            textAlign: TextAlign.center,
+                          ),
+                          SizedBox(height: 12.h),
+                          TextButton(
+                            onPressed: () {
+                              ref.invalidate(allArtisansProvider(_filters));
+                            },
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
               ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -174,7 +230,9 @@ class AllArtisansPage extends ConsumerWidget {
           SizedBox(width: 8.w),
           Expanded(
             child: BodyText(
-              '$total artisans found, $nearby nearby. Verified and unverified are shown.',
+              _filters.verifiedOnly
+                  ? '$total artisans found, $nearby nearby. Verified only.'
+                  : '$total artisans found, $nearby nearby. Verified and unverified are shown.',
               size: BodySize.small,
               color: AppColors.textSecondary,
             ),

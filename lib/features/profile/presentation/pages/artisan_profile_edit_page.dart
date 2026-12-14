@@ -64,7 +64,7 @@ class _ArtisanProfileEditPageState
       text: widget.profile.hourlyRateMax?.toStringAsFixed(0) ?? '',
     );
     _radiusController = TextEditingController(
-      text: widget.profile.serviceRadiusKm?.toStringAsFixed(0) ?? '10',
+      text: widget.profile.serviceRadiusKm?.toStringAsFixed(0) ?? '',
     );
     _loadSelectedServices();
   }

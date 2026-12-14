@@ -9,6 +9,7 @@ import '../../../../core/widgets/common/avatar_placeholder.dart';
 import '../../../../core/widgets/common/response_time_label.dart';
 import '../../../../core/widgets/common/verified_badge.dart';
 import '../../../../core/widgets/text/text_widgets.dart';
+import '../../../booking/presentation/widgets/artisan_unavailable_notice.dart';
 import '../../../client_home/domain/models/artisan.dart';
 import '../widgets/rating_distribution.dart';
 import '../widgets/portfolio_item_widget.dart';
@@ -126,7 +127,11 @@ class _ArtisanProfilePageState extends ConsumerState<ArtisanProfilePage> {
           SizedBox(height: AppSizes.spacing),
           _buildRatingSection(profile),
           SizedBox(height: AppSizes.spacing),
-          _buildActionButtons(),
+          if (!profile.isAvailable) ...[
+            const ArtisanUnavailableNotice(),
+            SizedBox(height: AppSizes.spacingSmall),
+          ],
+          _buildActionButtons(enabled: profile.isAvailable),
           SizedBox(height: AppSizes.spacingLarge),
           _buildTabBar(),
           SizedBox(height: AppSizes.spacingSmall),
@@ -309,14 +314,17 @@ class _ArtisanProfilePageState extends ConsumerState<ArtisanProfilePage> {
     );
   }
 
-  Widget _buildActionButtons() {
-    return Row(
+  Widget _buildActionButtons({required bool enabled}) {
+    final buttons = Row(
       children: [
         Expanded(
           child: GestureDetector(
-            onTap: () {
-              context.push(AppRoutes.scheduleService, extra: widget.artisan);
-            },
+            onTap: enabled
+                ? () => context.push(
+                    AppRoutes.scheduleService,
+                    extra: widget.artisan,
+                  )
+                : null,
             child: Container(
               padding: EdgeInsets.symmetric(vertical: 14.h),
               decoration: BoxDecoration(
@@ -337,7 +345,7 @@ class _ArtisanProfilePageState extends ConsumerState<ArtisanProfilePage> {
         SizedBox(width: AppSizes.spacing),
         Expanded(
           child: GestureDetector(
-            onTap: _onBookService,
+            onTap: enabled ? _onBookService : null,
             child: Container(
               padding: EdgeInsets.symmetric(vertical: 14.h),
               decoration: BoxDecoration(
@@ -357,6 +365,7 @@ class _ArtisanProfilePageState extends ConsumerState<ArtisanProfilePage> {
         ),
       ],
     );
+    return enabled ? buttons : Opacity(opacity: 0.45, child: buttons);
   }
 
   Widget _buildTabBar() {
