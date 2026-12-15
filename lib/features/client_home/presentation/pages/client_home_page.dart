@@ -294,7 +294,7 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
                                 child: OutlinedButton(
                                   onPressed: _onScheduleServiceTap,
                                   child: const Text(
-                                    'Schedule Service',
+                                    'Schedule',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
