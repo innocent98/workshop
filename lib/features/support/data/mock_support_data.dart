@@ -174,11 +174,9 @@ class MockSupportData {
       id: '9',
       question: 'How does artisan verification work?',
       answer:
-          'Artisans can verify their identity with their NIN and a live selfie, '
-          'right after sign-up or later from their profile, to get a verified '
-          'badge. It is optional. The NIN and selfie go to our verification '
-          'partner, Dojah, and Workchop keeps at most the last 4 digits of the '
-          'NIN.',
+          'Artisans can verify their identity with their BVN or NIN, right '
+          'after sign-up or later from their profile, to get a verified '
+          'badge. It is optional.',
       category: FAQCategory.safety,
     ),
   ];

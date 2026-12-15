@@ -85,7 +85,7 @@ Future<(_Repo, _Launcher)> _pumpPage(
 }
 
 void main() {
-  testWidgets('unverified: intro, Dojah trust copy, button, attempts left', (
+  testWidgets('unverified: intro, button, attempts left, no provider name', (
     tester,
   ) async {
     final (repo, launcher) = await _pumpPage(
@@ -93,15 +93,17 @@ void main() {
       const ArtisanVerification(status: VerificationStatus.unverified),
     );
 
-    expect(find.text('Verify with Dojah'), findsOneWidget);
-    expect(find.textContaining('go to Dojah, not to Workchop'), findsOneWidget);
+    expect(find.text('Verify identity'), findsOneWidget);
+    expect(find.textContaining('BVN or NIN'), findsOneWidget);
+    expect(find.textContaining('Dojah'), findsNothing);
+    expect(find.textContaining('verification partner'), findsNothing);
     expect(find.textContaining('5 attempts left'), findsOneWidget);
     // Nothing is started just by opening the screen.
     expect(repo.startCalls, 0);
 
-    await tester.ensureVisible(find.text('Verify with Dojah'));
+    await tester.ensureVisible(find.text('Verify identity'));
     await tester.pump();
-    await tester.tap(find.text('Verify with Dojah'));
+    await tester.tap(find.text('Verify identity'));
     await tester.pump();
     await tester.pump();
     await tester.pump();
@@ -132,7 +134,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Try again'), findsOneWidget);
-    expect(find.text('Verify with Dojah'), findsNothing);
+    expect(find.text('Verify identity'), findsNothing);
   });
 
   testWidgets('locked out: no start button', (tester) async {
@@ -149,7 +151,7 @@ void main() {
 
     expect(find.text('No attempts left for now'), findsOneWidget);
     expect(find.text('Try again'), findsNothing);
-    expect(find.text('Verify with Dojah'), findsNothing);
+    expect(find.text('Verify identity'), findsNothing);
   });
 
   const pending = ArtisanVerification(

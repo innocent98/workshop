@@ -16,7 +16,7 @@ const Map<String, String> verificationErrorMessages = {
   'unknown_reference':
       "We couldn't find that verification. Start a new one when you're ready.",
   'provider_error':
-      "We couldn't reach our verification partner just now. Your "
+      "We couldn't complete the check just now. Your "
       "verification hasn't been lost, so we'll keep checking.",
 };
 
