@@ -85,7 +85,7 @@ class VerificationVerifiedView extends StatelessWidget {
             if (last4 != null) ...[
               SizedBox(height: 8.h),
               BodyText(
-                'NIN ending in $last4',
+                'ID ending in $last4',
                 size: BodySize.small,
                 color: AppColors.textSecondary,
               ),
@@ -146,10 +146,10 @@ class VerificationPendingView extends StatelessWidget {
             BodyText(
               pollingStopped
                   ? "We haven't received a result. If you sent your details, "
-                        'check again later. If you closed the Dojah window '
-                        'before finishing, start again.'
+                        'check again later. If you closed the verification '
+                        'window before finishing, start again.'
                   : 'This usually takes a few seconds. If you closed the '
-                        'Dojah window before finishing, start again.',
+                        'verification window before finishing, start again.',
               size: BodySize.medium,
               color: AppColors.textPrimary,
             ),

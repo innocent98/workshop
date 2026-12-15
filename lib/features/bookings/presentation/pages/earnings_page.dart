@@ -273,7 +273,7 @@ class _EarningsPageState extends ConsumerState<EarningsPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     BodyText(
-                      'Bank transfer via Paystack',
+                      'Bank transfer',
                       size: BodySize.medium,
                       fontWeight: FontWeight.w500,
                     ),

@@ -325,15 +325,13 @@ class _VerifyIdentityPageState extends ConsumerState<VerifyIdentityPage>
           ),
           SizedBox(height: 4.h),
           BodyText(
-            "You'll enter your NIN and take a quick live selfie in a secure "
-            'window from our verification partner, Dojah. You can keep '
-            'taking jobs while we check.',
+            'Verify your identity with your BVN or NIN. You can keep taking '
+            'jobs while we check.',
             size: BodySize.medium,
             color: AppColors.textSecondary,
           ),
           SizedBox(height: 20.h),
         ],
-        const _TrustNote(),
         ..._flowBanners(flow),
         SizedBox(height: 24.h),
         SizedBox(
@@ -345,7 +343,7 @@ class _VerifyIdentityPageState extends ConsumerState<VerifyIdentityPage>
               foregroundColor: Colors.white,
             ),
             child: BodyText(
-              isRetry ? 'Try again' : 'Verify with Dojah',
+              isRetry ? 'Try again' : 'Verify identity',
               size: BodySize.medium,
               color: Colors.white,
               fontWeight: FontWeight.w600,
@@ -364,29 +362,6 @@ class _VerifyIdentityPageState extends ConsumerState<VerifyIdentityPage>
           ),
         ),
         SizedBox(height: 24.h),
-      ],
-    );
-  }
-}
-
-class _TrustNote extends StatelessWidget {
-  const _TrustNote();
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(Icons.lock_outline, size: 16.r, color: AppColors.textSecondary),
-        SizedBox(width: 8.w),
-        Expanded(
-          child: BodyText(
-            'Your NIN and selfie go to Dojah, not to Workchop. We keep at '
-            'most the last 4 digits of your NIN.',
-            size: BodySize.small,
-            color: AppColors.textSecondary,
-          ),
-        ),
       ],
     );
   }
