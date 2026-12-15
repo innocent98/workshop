@@ -85,7 +85,7 @@ class VerificationVerifiedView extends StatelessWidget {
             if (last4 != null) ...[
               SizedBox(height: 8.h),
               BodyText(
-                'ID ending in $last4',
+                'NIN ending in $last4',
                 size: BodySize.small,
                 color: AppColors.textSecondary,
               ),

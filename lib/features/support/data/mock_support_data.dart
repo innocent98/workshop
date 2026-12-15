@@ -174,7 +174,7 @@ class MockSupportData {
       id: '9',
       question: 'How does artisan verification work?',
       answer:
-          'Artisans can verify their identity with their BVN or NIN, right '
+          'Artisans can verify their identity with their NIN, right '
           'after sign-up or later from their profile, to get a verified '
           'badge. It is optional.',
       category: FAQCategory.safety,
