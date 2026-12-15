@@ -94,7 +94,8 @@ void main() {
     );
 
     expect(find.text('Verify identity'), findsOneWidget);
-    expect(find.textContaining('BVN or NIN'), findsOneWidget);
+    expect(find.textContaining('your NIN'), findsOneWidget);
+    expect(find.textContaining('BVN'), findsNothing);
     expect(find.textContaining('Dojah'), findsNothing);
     expect(find.textContaining('verification partner'), findsNothing);
     expect(find.textContaining('5 attempts left'), findsOneWidget);

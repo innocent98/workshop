@@ -28,7 +28,7 @@ Answers that were wrong or misleading before:
 | Available for Payout | "Total Earnings (All)" is withdrawn plus available, not pending money |
 | Request payout | Client confirmation or 24 hours, minimum ₦5,000 |
 | Disputes | 24 hour window; support releases or refunds |
-| Verification | BVN or NIN, optional (screens no longer name the provider; see provider-names-in-copy.md) |
+| Verification | NIN, optional (screens no longer name the provider; see provider-names-in-copy.md) |
 
 The 24 hours and ₦5,000 mirror the API settings `COMPLETION_DISPUTE_WINDOW_HOURS` and
 `MIN_PAYOUT_NGN`. Change the copy if those change.

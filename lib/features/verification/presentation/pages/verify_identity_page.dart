@@ -325,7 +325,7 @@ class _VerifyIdentityPageState extends ConsumerState<VerifyIdentityPage>
           ),
           SizedBox(height: 4.h),
           BodyText(
-            'Verify your identity with your BVN or NIN. You can keep taking '
+            'Verify your identity with your NIN. You can keep taking '
             'jobs while we check.',
             size: BodySize.medium,
             color: AppColors.textSecondary,

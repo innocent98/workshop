@@ -56,7 +56,7 @@ class VerificationOfferPage extends StatelessWidget {
                         ),
                         SizedBox(height: 12.h),
                         BodyText(
-                          'Verify your identity with your BVN or NIN so clients '
+                          'Verify your identity with your NIN so clients '
                           'can book you with more confidence.',
                           size: BodySize.medium,
                           color: AppColors.textSecondary,
